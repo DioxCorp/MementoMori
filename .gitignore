@@ -1,0 +1,9 @@
+docs/privado/
+data/
+*.sqlite
+*.json.gz
+*.zip
+__pycache__/
+.venv/
+dev/config/
+dev/usb/

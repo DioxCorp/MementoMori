@@ -1,0 +1,161 @@
+# MementoMori — decisiones de diseño
+
+Documento vivo. Lo acordado con el dueño del proyecto desde el 14-12-2026.
+
+## 1. Qué es y por qué
+- **Repositorio**: `DioxCorp/MementoMori`, público (HACS) desde la primera beta (15-12-2026), con un historial
+  limpio y sin datos de la casa del autor. Licencia MIT, como GausSolar.
+- **Nombre**: se escribe **MementoMori**, todo junto y con las dos M en mayúscula (decisión del dueño, 14-12-2026).
+  Solo donde HA obliga a minúsculas (dominio de la integración) será `mementomori`.
+Integración de Home Assistant para que el **histórico de energía** (estadísticas largas del recorder, las que usa el
+panel de Energía) sobreviva a cualquier reinstalación, sin depender de restaurar una copia completa de HA.
+- El autor perdió años de histórico en reinstalaciones anteriores y **no se fía de las restauraciones completas de HA**.
+  Lo único que de verdad quiere proteger es el histórico de energía; el resto lo reinstala sin problema.
+- Debe funcionar **dentro de HA**, sin depender de Claude ni de otra máquina.
+- Búsqueda previa en HACS (14-12-2026): «Import Statistics» (klausj1) importa, pero no hace copias programadas ni
+  restauración con continuidad; Zeitarchiv tampoco encaja. Por eso, integración propia.
+
+## 2. Copias
+- **Qué**: todas las series de estadísticas largas (cientos en una casa con muchos aparatos), filas horarias completas (`sum`, `state`, `mean`,
+  `min`, `max`) más los metadatos de cada serie (unidad, `has_sum`, `mean_type`…). Se guardan los ids de entidad tal
+  cual, para que la reasignación de la 0.3 sirva también con copias antiguas.
+- **No** se copian las estadísticas a corto plazo (5 min): HA no deja volver a importarlas, y mientras existen ya
+  están en el propio HA (decisión del dueño, 14-12-2026).
+- **Formato portátil**: `statistics.jsonl.gz` (formato propio versionado `mementomori/1`: una línea de cabecera y
+  una línea por serie, para leer y escribir serie a serie con poca memoria; las copias de los scripts anteriores
+  `statistics.json.gz` se leen como completas) + `csv.zip` (los mismos
+  datos en CSV, para abrir con una hoja de cálculo) + `SUMMARY.txt` (resumen legible por serie).
+
+### Esquema de copias (dueño, 14-12-2026)
+- **Completa cada 10 días**: todo el histórico, bien comprimido.
+- **Diaria**: todo lo cambiado **desde la última completa** (diferencial, no incremental en cadena). Para restaurar
+  basta la completa + la diaria del día elegido; si una diaria se estropea, las demás siguen valiendo.
+- **Mensual**: la primera completa de cada mes se marca como mensual (no hace falta leer el histórico otra vez).
+  Contiene todo el histórico hasta ese día, tal como estaba entonces.
+- **Cuántas se guardan**: diarias **20 días**; completas de 10 días **6** (≈ 60 días); mensuales **4 meses**.
+  Un fichero que cuenta en dos grupos no se duplica. Del orden de 125 MB para 1,1 millones de filas.
+- **Cambios en horas antiguas** (corrección a mano en HA, importaciones): cada copia guarda una huella de todo el
+  histórico; si algo antiguo cambió, en vez de la diaria se hace una completa en ese momento.
+- Además, copia **bajo demanda** desde el panel.
+
+### Integridad
+- Cada copia lleva su **suma de verificación** (SHA-256) en un índice. Nada más escribirla se vuelve a leer y se
+  comprueba.
+- **Cada semana** se revisan las copias que están en sitios que el propio sistema ve: carpeta local, pendrive o disco
+  conectado, almacenamiento montado en la Raspberry/HA o un ordenador de la red local. Se comprueba que estén, que la
+  suma coincida y que se puedan abrir; si falta o falla alguna, aviso en HA. Hay que medir cuánto tarda en una
+  Raspberry antes de dar la frecuencia por buena.
+- **Nube** (0.2): no se revisa periódicamente. La integración muestra la suma de verificación de cada copia y es el
+  usuario quien la comprueba si quiere; la nube es una copia más, además de las que siempre hay en local.
+
+### Dónde
+- **0.1**: carpeta dentro de HA (siempre) + cualquier carpeta que HA vea: almacenamiento de red añadido en HA
+  (NAS, carpeta compartida de un PC; `/share/…`) y **pendrive USB** (por comprobar cómo lo expone HA OS).
+  **Botón de descarga** en el panel. Lista de las copias que hay en cada destino.
+- **0.2**: nube (Google Drive…) y **SFTP** con usuario y contraseña, junto con las demás funciones de red.
+- Pensado para el usuario típico (Raspberry Pi), no solo para la casa del autor: no se puede dar por hecho un NAS.
+  Si HA vive en una máquina virtual dentro del propio NAS, una copia solo ahí no basta.
+
+### Si el histórico encoge (dueño, 14-12-2026)
+- La copia completa con más filas **no se borra nunca**, para que un HA recién instalado y casi vacío no vaya
+  desplazando las copias buenas.
+- Si una completa nueva tiene claramente menos filas que la anterior, **aviso en HA y se sigue copiando** con
+  normalidad (no se para).
+
+### Tiempos
+- Cada copia guarda cuánto ha tardado cada paso (leer, escribir, verificar, copiar a cada destino) y lo enseña en
+  HA, para medir en máquinas reales (Raspberry Pi) sin herramientas aparte.
+
+### Informe de rendimiento (solo betas; dueño, 14-12-2026)
+- Las versiones **beta** tienen un botón que genera un informe de rendimiento; las estables no lo tienen.
+- Contiene solo: versión de MementoMori, versión e instalación de HA, hardware simplificado (modelo de placa o
+  tipo de CPU, arquitectura, memoria), número de series y filas, tamaños, tiempos de cada paso, historial de
+  tiempos de las últimas copias y errores (tipo de error, sin rutas).
+- **Nunca**: valores de energía, ids de entidades, nombres, rutas, direcciones IP, ubicación ni nada que
+  identifique la casa.
+- En GitHub, un formulario de issue «Informe de rendimiento (beta)» para pegarlo o adjuntarlo, con campos
+  sencillos (tipo de almacenamiento: tarjeta SD, SSD, USB…; comentarios).
+- Idea aplicable también a otras integraciones (GausSolar).
+- Se envía **a mano**: el usuario lo descarga, lo puede leer y lo manda él. Nada sale de casa solo (dueño).
+- Canal: un **Google Forms** del dueño, sin cuenta ni registro para el usuario; las respuestas van a una hoja de
+  cálculo suya. Un solo formulario para todas sus integraciones. El formulario de issue de GitHub queda como
+  alternativa para quien tenga cuenta. Más adelante, el botón puede abrir el formulario ya rellenado (el usuario
+  solo revisa y pulsa Enviar).
+- Formulario (creado el 14-12-2026, dos preguntas: informe obligatorio y comentarios):
+  https://docs.google.com/forms/d/e/1FAIpQLSfWMJexLiN761ji3tfbNEXGCeeFTQ8QGo4F3HxyiMSG3ZuQXA/viewform
+  Campos para el envío directo: informe `entry.1978371948`, comentarios `entry.641393680`. Probado: acepta
+  respuestas sin iniciar sesión, también enviadas desde fuera del navegador.
+- El tipo de disco donde vive HA (tarjeta SD, USB/SSD, NVMe…) lo detecta la integración en HA OS; no se pregunta.
+- El informe incluye también el **espacio libre** de cada destino (total y libre, tipo: local/red/USB).
+
+### Espacio libre
+- La integración enseña en HA el espacio libre de cada destino y cuánto ocupan sus copias.
+- Antes de escribir, comprueba que cabe (la copia más el temporal, con margen). Si no cabe, no escribe, avisa y
+  **no** borra copias buenas para hacer sitio.
+
+### Otros
+- Escritura segura: fichero temporal y luego renombrar; permisos privados; estado de la última copia visible en HA
+  (fecha, series, filas, destinos correctos o con error) y aviso si falla.
+- Los scripts actuales leen por websocket con un usuario de HA propio, no administrador y solo local («Copias
+  histórico»); la integración, al vivir dentro de HA, leerá directamente del recorder.
+
+## 3. Restauración (lo que se ha probado)
+- **HA vacío**: importar todas las series tal cual (`recorder/import_statistics`, en bloques de 5.000 filas).
+  Probado en Docker: 1.291 de 1.293 valores mensuales idénticos; las 2 diferencias son contadores de ciclos del BMS
+  que en el HA viejo eran de tipo media.
+- **HA que ya tiene datos**: importar solo las filas **anteriores** a la primera hora que HA grabó él mismo y después
+  `recorder/adjust_sum_statistics` desde ese corte, para que el contador siga sin salto. **No** desplazar las sumas
+  antiguas a negativo (salen barras negativas el primer mes).
+- Siempre: copia nueva justo antes, ensayo en un HA de prueba y verificación después (ninguna hora negativa, unión
+  suave, totales por año iguales, horas propias de HA idénticas).
+- La escritura del recorder es asíncrona: esperar a que termine antes de comprobar.
+
+## 4. Importar histórico de fuera (hecho a mano en la casa del autor, candidato a función)
+- **SMA ennexOS / Sunny Portal** (CSV «Mes/Semana/Día»): unificar, elegir la fuente más fina por día, corregir
+  huecos con reglas acordadas con el dueño, repartir los totales diarios por horas con la curva típica del mes
+  (con topes por hora y por inversor) e importarlo como si lo hubiera grabado HA, en las entidades reales.
+- **Dinero del panel de Energía**: reconstruir las series de coste/compensación = kWh de cada hora × precio de su época
+  (periodos de precio que da el usuario), sin tocar lo que HA ya calculó.
+
+## 5. Procesado opcional: suavizar picos tras cortes
+Decisión del dueño: **los datos de HA se dejan tal cual los graba HA**; no se arreglan en el HA. Pero la integración
+podrá ofrecer, como **opción que el usuario activa**:
+- detectar horas que faltan seguidas de una hora con el pico acumulado (HA reiniciado, inversor sin comunicación;
+  el corte puede ser corto o de días);
+- repartir ese pico con la curva del mismo día o de los días vecinos, **sin cambiar el total**;
+- enseñar antes lo que va a cambiar y hacer copia antes de tocar nada.
+
+## 6. Hoja de ruta (dueño, 14-12-2026)
+- **0.1** (con sus betas): hacer la copia, guardarla y restaurarla. Es el núcleo; nada más.
+- **0.2**: guardar las copias en la nube.
+- **0.3**: mejor panel de configuración. Leer lo que HA ya tiene en la pestaña de Energía (red, fotovoltaica,
+  batería, generadores…) y proponer esas series; el usuario confirma cuáles añadir. Si la instalación cambia
+  (ampliación, sensores con otro nombre), poder **reasignar** desde el panel qué serie antigua corresponde a qué
+  entidad nueva, para que el histórico siga en su sitio.
+- **Más adelante**: recuperación/importación de históricos de fuera: un proceso lo más automático posible para los
+  CSV de SMA ennexOS / Sunny Portal, y probar otras plataformas para traer históricos más largos que la propia
+  instalación de HA.
+- Principio: **la integración no necesita ninguna IA**. Lo que hoy se ha hecho a mano con ayuda de IA (elegir series,
+  reasignar nombres, importar ennexOS) debe quedar como pasos fijos y explicados en el panel; si hiciera falta una IA,
+  no tendría sentido hacer la integración.
+
+## 7. Primera beta 0.1.0b1 (15-12-2026)
+- Carpeta local: `/config/mementomori` (privada). Al estar en `/config`, las copias propias de HA (y su
+  subida a Google Drive) ya las incluyen.
+- Hora de la copia diaria elegible al instalar (por defecto 03:30). La comprobación semanal se hace justo
+  después de la copia diaria cuando han pasado 7 días.
+- Restaurar: acción «Restaurar histórico». Sin «Aplicar» solo enseña qué haría con cada serie; al aplicar,
+  hace antes una copia completa, importa, espera al recorder y relee cada serie para comprobarla. Busca la
+  copia en la carpeta local y en las demás. Las filas de series que cambiaron de tipo (media → contador) no
+  se pueden importar en el tipo nuevo: se saltan.
+- Comprobación semanal con reparación: si una copia de otro destino (pendrive, NAS) está dañada y la de la carpeta
+  local está bien, se vuelve a copiar sola desde la local (solo copias de MementoMori; dueño, 15-12-2026).
+- Botón «Descargar la última copia»: zip de la última completa (+ su última diaria), enlace de 1 hora.
+- Botones «Copiar ahora» y «Comprobar copias ahora»; en las betas, «Informe de rendimiento (beta)».
+- Avisos (notificaciones de HA): copia fallida, destino que falla o sin espacio, copias dañadas, histórico
+  que encoge. Sensor «Problema» encendido mientras haya algo que mirar.
+
+## 8. Pendiente de decidir con el dueño
+- Primer beta tester: Raspberry Pi 4 con un medidor de 3 pinzas (casa real, pocas series), instalado por HACS;
+  manda el informe de rendimiento.
+- 0.2: cómo llegar a Google Drive (copias propias de HA con su opción de Google Drive, o subida directa).

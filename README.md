@@ -1,0 +1,82 @@
+# MementoMori
+
+*Remember you will die.* Home Assistant installations die: SD cards wear out, databases get damaged,
+reinstalls happen. **MementoMori keeps your long-term energy history alive** without restoring a whole
+Home Assistant backup.
+
+It copies the recorder's **long-term statistics** (the hourly data behind the Energy dashboard and every
+statistics graph) to portable files, keeps them on more than one disk, checks them, and restores them into
+a new or damaged Home Assistant, joining the old history to the new one without jumps.
+
+> **Status: beta (0.1.0b1).** Copies and checks are read-only for your Home Assistant. Restoring writes
+> statistics: it always shows a dry run first and takes a fresh copy before writing.
+
+## What it does
+
+- **Copies**: a full copy every 10 days and a small daily copy (everything since the last full) the other
+  days, at the time you choose. If older hours change (a statistics fix, an import), it takes a full copy.
+- **Keeps**: daily copies for 20 days, the 6 newest full copies (~60 days) and the first full copy of each
+  of the last 4 months. The most complete copy is never deleted, so a fresh, nearly empty Home Assistant
+  cannot rotate the good copies away. Folders MementoMori did not create are never touched.
+- **Where**: always in `/config/mementomori` (so Home Assistant's own backups include them) and, if you add
+  them, in other folders: a USB stick or network storage added in *Settings → System → Storage*.
+- **Checks**: every copy has SHA-256 checksums, verified right after writing and every week in every folder.
+  A damaged copy in another folder is copied again from the intact local one.
+- **Download**: a button prepares a one-hour link to download the newest copy as a zip.
+- **Restores**: into an empty Home Assistant (everything as it was) or into one that already records again
+  (older hours are added before HA's own first hour and HA's own counters are shifted so they continue).
+  Rows Home Assistant recorded itself are never overwritten.
+- **Warns**: copy failed, a folder is missing or full, damaged copies, or the history got smaller.
+
+Each copy is a folder with `statistics.jsonl.gz` (all data, re-importable), `csv.zip` (one CSV per series
+for a spreadsheet), `SUMMARY.txt` and `manifest.json` (checksums).
+
+## Install
+
+**With HACS** (recommended):
+
+1. HACS → ⋮ → *Custom repositories* → add `https://github.com/DioxCorp/MementoMori`, category *Integration*.
+2. Open MementoMori in HACS and press *Download*. While only betas exist, open *Need a different version?* in
+   the download dialog and choose the newest beta (`v0.1.0b…`). To be offered later betas as updates, enable the
+   repository's *Pre-release* switch entity (HACS creates it disabled).
+3. Restart Home Assistant, then *Settings → Devices & services → Add integration → MementoMori*.
+
+**By hand**: copy `custom_components/mementomori` into `/config/custom_components/` and restart.
+
+Requires Home Assistant 2026.12 or newer with the default recorder.
+
+## Entities
+
+| Entity | |
+|---|---|
+| Status | No copy yet / OK / Error / Copying / Checking / Restoring |
+| Last copy | When, kind, rows, size, timings |
+| Copies kept | Number and names of copies in the local folder |
+| Free space (per folder) | Free space, copies and space used |
+| Last check | Copies checked and problems found |
+| Problem | On when something needs your attention |
+| Copy now / Check copies now / Download last copy | Buttons |
+| Performance report (beta) | Beta versions only, see below |
+
+## Restoring after a reinstall
+
+1. Install MementoMori in the new Home Assistant and add the folder that holds your copies
+   (USB stick, network storage), or copy a copy folder into `/config/mementomori`.
+2. Call the action **MementoMori: Restore history** with the copy's folder name, *without* "Apply": it
+   lists what it would do for each series.
+3. Call it again with "Apply". It takes a full copy first, imports, waits for the recorder and reads every
+   series back to check it.
+
+A daily copy restores its full copy plus that day.
+
+## Performance report (beta versions only)
+
+Beta versions have a *Performance report* button. It builds a small anonymous report: MementoMori and
+Home Assistant versions, simplified hardware (board or CPU, cores, memory, kind of disk), number of series
+and rows, sizes, timings and error types. **Never** energy values, entity ids, names, paths, addresses or
+location. You can read it before sending it, and nothing is sent unless you do it: the notification opens
+an anonymous form (no account needed) with the report filled in.
+
+## License
+
+[MIT](LICENSE).

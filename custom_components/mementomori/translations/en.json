@@ -1,0 +1,132 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "MementoMori is already set up."
+    },
+    "error": {
+      "not_absolute": "Write the full path of the folder, starting with /.",
+      "is_local": "That is the local copy folder, which is always used. Add a different folder.",
+      "not_writable": "The folder does not exist or Home Assistant cannot write in it. Check that the USB stick or network storage is connected."
+    },
+    "step": {
+      "user": {
+        "title": "MementoMori",
+        "description": "Copies of the long-term energy history are always kept in {local}. A full copy every 10 days and a small daily copy the other days.\n\nAdd other folders to keep a second copy outside this disk: network storage added in Settings → System → Storage (under /share or /media) or a USB stick.",
+        "data": {
+          "time": "Time of the daily copy",
+          "destinations": "Other folders for copies"
+        }
+      }
+    }
+  },
+  "options": {
+    "error": {
+      "not_absolute": "Write the full path of the folder, starting with /.",
+      "is_local": "That is the local copy folder, which is always used. Add a different folder.",
+      "not_writable": "The folder does not exist or Home Assistant cannot write in it. Check that the USB stick or network storage is connected."
+    },
+    "step": {
+      "init": {
+        "title": "MementoMori",
+        "description": "Copies are always kept in {local}. Other folders get a second copy.",
+        "data": {
+          "time": "Time of the daily copy",
+          "destinations": "Other folders for copies"
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "problem": {
+        "name": "Problem"
+      }
+    },
+    "button": {
+      "backup_now": {
+        "name": "Copy now"
+      },
+      "verify_now": {
+        "name": "Check copies now"
+      },
+      "performance_report": {
+        "name": "Performance report (beta)"
+      },
+      "download": {
+        "name": "Download last copy"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "never": "No copy yet",
+          "ok": "OK",
+          "error": "Error",
+          "backup": "Copying",
+          "verify": "Checking",
+          "restore": "Restoring"
+        }
+      },
+      "last_copy": {
+        "name": "Last copy"
+      },
+      "last_duration": {
+        "name": "Last copy duration"
+      },
+      "copies": {
+        "name": "Copies kept"
+      },
+      "history_rows": {
+        "name": "History rows"
+      },
+      "last_check": {
+        "name": "Last check"
+      },
+      "free_space_local": {
+        "name": "Free space"
+      },
+      "free_space": {
+        "name": "Free space {folder}"
+      }
+    }
+  },
+  "services": {
+    "backup": {
+      "name": "Copy now",
+      "description": "Takes a copy of the long-term statistics now (full or daily, as the schedule says).",
+      "fields": {
+        "full": {
+          "name": "Full copy",
+          "description": "Take a full copy even if a daily one is due."
+        }
+      }
+    },
+    "verify": {
+      "name": "Check copies",
+      "description": "Checks every copy in every destination: present, checksum right and readable."
+    },
+    "restore": {
+      "name": "Restore history",
+      "description": "Restores the long-term statistics from a copy. Without 'Apply' it only shows what it would do. When applying, a full copy is taken first. Rows Home Assistant recorded itself are never overwritten.",
+      "fields": {
+        "copy": {
+          "name": "Copy",
+          "description": "Folder name of the copy, e.g. mementomori_2026-12-14_0330_full (a daily one restores its full plus that day)."
+        },
+        "apply": {
+          "name": "Apply",
+          "description": "Really write the statistics. Off: dry run."
+        },
+        "only": {
+          "name": "Only these series",
+          "description": "Restore only these statistic ids (empty: all)."
+        }
+      }
+    },
+    "performance_report": {
+      "name": "Performance report (beta)",
+      "description": "Builds an anonymous report with versions, hardware, sizes and timings, to send to the developers."
+    }
+  }
+}

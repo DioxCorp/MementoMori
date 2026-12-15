@@ -1,0 +1,15 @@
+# Test Home Assistant, isolated from production. Same version as production.
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:2026.12.2
+    container_name: ha-mementomori-test
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Madrid
+    ports:
+      - "8124:8123"
+    volumes:
+      - ./dev/config:/config
+      - ./custom_components/mementomori:/config/custom_components/mementomori
+      # A second folder standing in for a USB stick or network storage.
+      - ./dev/usb:/media/usb_sim

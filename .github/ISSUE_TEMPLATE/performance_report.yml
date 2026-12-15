@@ -1,0 +1,22 @@
+name: Performance report (beta)
+description: Send the anonymous performance report of a beta version (no account? use the form the report links to).
+labels: ["performance-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Press **Performance report (beta)** in MementoMori and paste the text it shows. It holds only
+        versions, simplified hardware, sizes and timings: no energy data, names, paths or location.
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: comments
+    attributes:
+      label: Comments
+    validations:
+      required: false

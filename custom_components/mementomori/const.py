@@ -1,0 +1,27 @@
+"""Constants of MementoMori."""
+
+from __future__ import annotations
+
+DOMAIN = "mementomori"
+NAME = "MementoMori"
+
+CONF_TIME = "time"
+CONF_DESTINATIONS = "destinations"
+DEFAULT_TIME = "03:30:00"
+
+LOCAL_FOLDER = "mementomori"  # under /config: also inside Home Assistant's own backups
+
+READ_BATCH = 20  # series per recorder query
+VERIFY_EVERY_DAYS = 7
+RUNS_KEPT = 30
+FREE_SPACE_MARGIN_MB = 50
+
+STORAGE_KEY = f"{DOMAIN}.status"
+STORAGE_VERSION = 1
+
+SERVICE_BACKUP = "backup"
+SERVICE_VERIFY = "verify"
+SERVICE_RESTORE = "restore"
+SERVICE_REPORT = "performance_report"
+
+SIGNAL_UPDATED = f"{DOMAIN}_updated"

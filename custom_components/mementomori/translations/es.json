@@ -1,0 +1,132 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "MementoMori ya está configurado."
+    },
+    "error": {
+      "not_absolute": "Escribe la ruta completa de la carpeta, empezando por /.",
+      "is_local": "Esa es la carpeta de copias local, que se usa siempre. Añade una carpeta distinta.",
+      "not_writable": "La carpeta no existe o Home Assistant no puede escribir en ella. Comprueba que el pendrive o el almacenamiento de red están conectados."
+    },
+    "step": {
+      "user": {
+        "title": "MementoMori",
+        "description": "Las copias del histórico de energía se guardan siempre en {local}. Una copia completa cada 10 días y una pequeña diaria el resto de días.\n\nAñade otras carpetas para tener una segunda copia fuera de este disco: un almacenamiento de red añadido en Ajustes → Sistema → Almacenamiento (en /share o /media) o un pendrive USB.",
+        "data": {
+          "time": "Hora de la copia diaria",
+          "destinations": "Otras carpetas para las copias"
+        }
+      }
+    }
+  },
+  "options": {
+    "error": {
+      "not_absolute": "Escribe la ruta completa de la carpeta, empezando por /.",
+      "is_local": "Esa es la carpeta de copias local, que se usa siempre. Añade una carpeta distinta.",
+      "not_writable": "La carpeta no existe o Home Assistant no puede escribir en ella. Comprueba que el pendrive o el almacenamiento de red están conectados."
+    },
+    "step": {
+      "init": {
+        "title": "MementoMori",
+        "description": "Las copias se guardan siempre en {local}. En las otras carpetas se guarda una segunda copia.",
+        "data": {
+          "time": "Hora de la copia diaria",
+          "destinations": "Otras carpetas para las copias"
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "problem": {
+        "name": "Problema"
+      }
+    },
+    "button": {
+      "backup_now": {
+        "name": "Copiar ahora"
+      },
+      "verify_now": {
+        "name": "Comprobar copias ahora"
+      },
+      "performance_report": {
+        "name": "Informe de rendimiento (beta)"
+      },
+      "download": {
+        "name": "Descargar la última copia"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Estado",
+        "state": {
+          "never": "Sin copias todavía",
+          "ok": "Correcto",
+          "error": "Error",
+          "backup": "Copiando",
+          "verify": "Comprobando",
+          "restore": "Restaurando"
+        }
+      },
+      "last_copy": {
+        "name": "Última copia"
+      },
+      "last_duration": {
+        "name": "Duración de la última copia"
+      },
+      "copies": {
+        "name": "Copias guardadas"
+      },
+      "history_rows": {
+        "name": "Filas del histórico"
+      },
+      "last_check": {
+        "name": "Última comprobación"
+      },
+      "free_space_local": {
+        "name": "Espacio libre"
+      },
+      "free_space": {
+        "name": "Espacio libre {folder}"
+      }
+    }
+  },
+  "services": {
+    "backup": {
+      "name": "Copiar ahora",
+      "description": "Hace ahora una copia de las estadísticas largas (completa o diaria, según el calendario).",
+      "fields": {
+        "full": {
+          "name": "Copia completa",
+          "description": "Hacer una copia completa aunque toque diaria."
+        }
+      }
+    },
+    "verify": {
+      "name": "Comprobar copias",
+      "description": "Comprueba todas las copias de todos los destinos: que estén, que la suma de verificación coincida y que se puedan leer."
+    },
+    "restore": {
+      "name": "Restaurar histórico",
+      "description": "Restaura las estadísticas largas desde una copia. Sin «Aplicar» solo enseña lo que haría. Al aplicar, primero hace una copia completa. Nunca sobrescribe las filas que Home Assistant grabó él mismo.",
+      "fields": {
+        "copy": {
+          "name": "Copia",
+          "description": "Nombre de la carpeta de la copia, p. ej. mementomori_2026-12-14_0330_full (una diaria restaura su completa más ese día)."
+        },
+        "apply": {
+          "name": "Aplicar",
+          "description": "Escribir de verdad las estadísticas. Desactivado: solo simulación."
+        },
+        "only": {
+          "name": "Solo estas series",
+          "description": "Restaurar solo estos ids de estadística (vacío: todas)."
+        }
+      }
+    },
+    "performance_report": {
+      "name": "Informe de rendimiento (beta)",
+      "description": "Genera un informe anónimo con versiones, hardware, tamaños y tiempos para enviarlo a los desarrolladores."
+    }
+  }
+}

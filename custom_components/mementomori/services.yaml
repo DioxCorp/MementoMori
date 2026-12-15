@@ -1,0 +1,24 @@
+backup:
+  fields:
+    full:
+      default: false
+      selector:
+        boolean:
+verify:
+restore:
+  fields:
+    copy:
+      required: true
+      example: mementomori_2026-12-14_0330_full
+      selector:
+        text:
+    apply:
+      default: false
+      selector:
+        boolean:
+    only:
+      example: sensor.grid_energy_in
+      selector:
+        text:
+          multiple: true
+performance_report:
