@@ -133,7 +133,11 @@ podrá ofrecer, como **opción que el usuario activa**:
 ## 6. Hoja de ruta (dueño, 14-12-2026)
 - **0.1** (con sus betas): hacer la copia, guardarla y restaurarla. Es el núcleo; nada más.
 - **0.2**: guardar las copias en la nube.
-- **0.3**: mejor panel de configuración. Leer lo que HA ya tiene en la pestaña de Energía (red, fotovoltaica,
+- **0.3** (cambiado el 30-12-2026): primera versión **estable** y petición para entrar en la lista oficial de
+  HACS. Restaurar y descargar se quedan en el menú *Configurar* (sin panel propio en la barra lateral, decisión del
+  dueño); para que se encuentre, la página del dispositivo lleva un enlace *Visitar* a la integración, y el README
+  lo explica con capturas.
+- **0.4**: mejor panel de configuración. Leer lo que HA ya tiene en la pestaña de Energía (red, fotovoltaica,
   batería, generadores…) y proponer esas series; el usuario confirma cuáles añadir. Si la instalación cambia
   (ampliación, sensores con otro nombre), poder **reasignar** desde el panel qué serie antigua corresponde a qué
   entidad nueva, para que el histórico siga en su sitio.
@@ -200,6 +204,14 @@ podrá ofrecer, como **opción que el usuario activa**:
 - Icono: cerebro de perfil con ramas de circuito por dentro (estilo de las ramas de HA, dibujo propio), azul
   #18BCF2; versión final simplificada por el dueño, con el interior blanco y fondo transparente (se ve bien en tema claro y oscuro). Fuente en `docs/images/logo.svg`; HA lo lee de `custom_components/mementomori/brand/`.
 
-## 9. Pendiente de decidir con el dueño
+## 9. Versión 0.3.0 estable (30-12-2026)
+- El dueño no encontraba la restauración: estaba en *Configurar* y él buscaba en la página del dispositivo. HA no
+  deja poner en esa página un botón que abra el menú, así que se añade `configuration_url`
+  (`homeassistant://config/integrations/integration/mementomori`): HA muestra *Visitar* y lleva a la integración.
+- Comprobaciones automáticas en GitHub (pruebas, HACS y hassfest). Hassfest pedía declarar `http` (enlace de
+  descarga) en las dependencias y `hassio` (solo el informe de rendimiento) en `after_dependencies`.
+- Al ser estable, el botón del informe de rendimiento desaparece (solo existe en betas).
+
+## 10. Pendiente de decidir con el dueño
 - Primer beta tester: Raspberry Pi 4 con un medidor de 3 pinzas (casa real, pocas series), instalado por HACS;
   manda el informe de rendimiento.
