@@ -20,7 +20,8 @@ def _manager(hass: HomeAssistant):
 def async_register_services(hass: HomeAssistant) -> None:
     async def backup(call: ServiceCall) -> ServiceResponse:
         run = await _manager(hass).async_backup(force_full=call.data["full"])
-        return {k: run.get(k) for k in ("ok", "kind", "name", "series", "rows", "size_mb", "durations", "error")}
+        return {k: run.get(k) for k in ("ok", "kind", "name", "series", "rows", "size_mb", "durations", "error",
+                                         "destinations", "locations") if k in run}
 
     async def verify(call: ServiceCall) -> ServiceResponse:
         result = await _manager(hass).async_verify()

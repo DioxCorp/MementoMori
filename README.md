@@ -19,14 +19,23 @@ a new or damaged Home Assistant, joining the old history to the new one without 
   of the last 4 months. The most complete copy is never deleted, so a fresh, nearly empty Home Assistant
   cannot rotate the good copies away. Folders MementoMori did not create are never touched.
 - **Where**: always in `/config/mementomori` (so Home Assistant's own backups include them) and, if you add
-  them, in other folders: a USB stick or network storage added in *Settings → System → Storage*.
-- **Checks**: every copy has SHA-256 checksums, verified right after writing and every week in every folder.
-  A damaged copy in another folder is copied again from the intact local one.
+  them, in other folders (a USB stick or network storage added in *Settings → System → Storage*) and in
+  Home Assistant's **backup locations**: Google Drive, OneDrive, Dropbox, SFTP, WebDAV, Synology and every other
+  official integration that stores Home Assistant backups. Set the location up with its own integration first;
+  it then shows up in MementoMori's options.
+- **Checks**: every copy has SHA-256 checksums, verified right after writing and every week everywhere (copies
+  in backup locations are downloaded and checked). A damaged copy elsewhere is replaced from the intact local one.
 - **Download**: a button prepares a one-hour link to download the newest copy as a zip.
 - **Restores**: into an empty Home Assistant (everything as it was) or into one that already records again
   (older hours are added before HA's own first hour and HA's own counters are shifted so they continue).
   Rows Home Assistant recorded itself are never overwritten.
 - **Warns**: copy failed, a folder is missing or full, damaged copies, or the history got smaller.
+
+In backup locations each copy is one `.tar` named like *MementoMori 2026-12-30 03.30 full (energy history
+only)*. It shows up in Home Assistant's backup list but holds no configuration: if you try to restore it
+from there, Home Assistant refuses with an error (it may wrongly mention a password) and changes nothing.
+Restore it with MementoMori's *Restore history* action instead, which downloads it when needed. Home
+Assistant's own automatic clean-up never deletes these copies; MementoMori keeps them by its own rules.
 
 Each copy is a folder with `statistics.jsonl.gz` (all data, re-importable), `csv.zip` (one CSV per series
 for a spreadsheet), `SUMMARY.txt` and `manifest.json` (checksums).
@@ -37,7 +46,7 @@ for a spreadsheet), `SUMMARY.txt` and `manifest.json` (checksums).
 
 1. HACS → ⋮ → *Custom repositories* → add `https://github.com/DioxCorp/MementoMori`, category *Integration*.
 2. Open MementoMori in HACS and press *Download*. While only betas exist, open *Need a different version?* in
-   the download dialog and choose the newest beta (`v0.1.0b…`). To be offered later betas as updates, enable the
+   the download dialog and choose the newest beta (`v0.2.0b…`). To be offered later betas as updates, enable the
    repository's *Pre-release* switch entity (HACS creates it disabled).
 3. Restart Home Assistant, then *Settings → Devices & services → Add integration → MementoMori*.
 
