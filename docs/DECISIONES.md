@@ -198,7 +198,7 @@ podrá ofrecer, como **opción que el usuario activa**:
   se escribe si se marca a propósito «Sí, quiero escribir este histórico». Antes, copia completa de seguridad; al
   terminar, aviso con el resultado.
 - Icono: cerebro de perfil con ramas de circuito por dentro (estilo de las ramas de HA, dibujo propio), azul
-  #18BCF2 sobre blanco. Fuente en `docs/images/logo.svg`; HA lo lee de `custom_components/mementomori/brand/`.
+  #18BCF2; versión final simplificada por el dueño, con el interior blanco y fondo transparente (se ve bien en tema claro y oscuro). Fuente en `docs/images/logo.svg`; HA lo lee de `custom_components/mementomori/brand/`.
 
 ## 9. Pendiente de decidir con el dueño
 - Primer beta tester: Raspberry Pi 4 con un medidor de 3 pinzas (casa real, pocas series), instalado por HACS;
