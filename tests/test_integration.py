@@ -169,7 +169,11 @@ async def test_restore_into_a_reinstalled_home_assistant(hass, folders):
         await call(hass, "restore", {"copy": "../etc"})
 
 
-async def test_performance_report_is_anonymous(hass, folders):
+async def test_performance_report_is_anonymous(hass, folders, monkeypatch):
+    # The report button only exists in beta versions; force one whatever the manifest says.
+    from custom_components.mementomori.manager import MementoMoriManager
+
+    monkeypatch.setattr(MementoMoriManager, "is_beta", property(lambda self: True))
     _local, usb = folders
     await import_history(hass)
     await setup(hass, usb)
@@ -180,6 +184,15 @@ async def test_performance_report_is_anonymous(hass, folders):
     for private in ("sensor.", str(usb), "mementomori_20"):
         assert private not in text
     assert hass.states.get("button.mementomori_performance_report_beta") is not None
+
+
+async def test_no_performance_report_in_stable_versions(hass, folders, monkeypatch):
+    from custom_components.mementomori.manager import MementoMoriManager
+
+    monkeypatch.setattr(MementoMoriManager, "is_beta", property(lambda self: False))
+    _local, usb = folders
+    await setup(hass, usb)
+    assert hass.states.get("button.mementomori_performance_report_beta") is None
 
 
 def test_copies_end_at_the_last_finished_hour():

@@ -28,8 +28,8 @@ It copies the recorder's **long-term statistics** (the hourly data behind the En
 statistics graph) to portable files, keeps them on more than one disk, checks them, and restores them into
 a new or damaged Home Assistant, joining the old history to the new one without jumps.
 
-> **Status: beta (0.2).** Copies and checks are read-only for your Home Assistant. Restoring writes
-> statistics: it always shows a dry run first and takes a fresh copy before writing.
+> Copies and checks are read-only for your Home Assistant. Restoring writes statistics: it always analyses
+> the copy first, asks you to confirm and takes a fresh copy before writing.
 
 ## What it does
 
@@ -45,7 +45,8 @@ a new or damaged Home Assistant, joining the old history to the new one without 
   it then shows up in MementoMori's options.
 - **Checks**: every copy has SHA-256 checksums, verified right after writing and every week everywhere (copies
   in backup locations are downloaded and checked). A damaged copy elsewhere is replaced from the intact local one.
-- **Download**: a button prepares a one-hour link to download the newest copy as a zip.
+- **Download**: a button prepares a one-hour link to download the newest copy as a zip; the *Configure* menu
+  does the same for any copy.
 - **Restores**: into an empty Home Assistant (everything as it was) or into one that already records again
   (older hours are added before HA's own first hour and HA's own counters are shifted so they continue).
   Rows Home Assistant recorded itself are never overwritten.
@@ -64,10 +65,10 @@ for a spreadsheet), `SUMMARY.txt` and `manifest.json` (checksums).
 
 **With HACS** (recommended):
 
-1. HACS → ⋮ → *Custom repositories* → add `https://github.com/DioxCorp/MementoMori`, category *Integration*.
-2. Open MementoMori in HACS and press *Download*. While only betas exist, open *Need a different version?* in
-   the download dialog and choose the newest beta (`v0.2.0b…`). To be offered later betas as updates, enable the
-   repository's *Pre-release* switch entity (HACS creates it disabled).
+1. Search for MementoMori in HACS (or use the *Open in Marketplace* button above). If it is not listed yet:
+   HACS → ⋮ → *Custom repositories* → add `https://github.com/DioxCorp/MementoMori`, category *Integration*.
+2. Open MementoMori in HACS and press *Download*. To also be offered beta versions, enable the repository's
+   *Pre-release* switch entity (HACS creates it disabled).
 3. Restart Home Assistant, then *Settings → Devices & services → Add integration → MementoMori*.
    Choose the time of the daily copy, any extra folders and the backup locations to use:
 
@@ -90,22 +91,32 @@ Requires Home Assistant 2026.12 or newer with the default recorder.
 | Copy now / Check copies now / Download last copy | Buttons |
 | Performance report (beta) | Beta versions only, see below |
 
-## Restoring after a reinstall
+## Restore, download and settings
+
+Everything that is not automatic lives in one menu: **Settings → Devices & services → MementoMori → ⚙
+(Configure)**. From the MementoMori device page, the *Visit* link takes you there.
+
+<img src="docs/images/device-link.png" alt="MementoMori device page: the Visit link opens the integration" width="360">
+<img src="docs/images/options-menu.png" alt="The Configure menu: settings (time and destinations), download a copy, restore the history" width="560">
+
+- **Settings**: time of the daily copy, extra folders and backup locations.
+- **Download a copy**: a one-hour link to any copy as a zip, including copies kept only in a backup location.
+  A daily copy is downloaded together with its full copy.
+- **Restore the history**: choose a copy from the list, or **upload a file you already have** (the `.zip`
+  downloaded from MementoMori or the `.tar` from a backup location).
+
+### Restoring after a reinstall
 
 1. Install MementoMori in the new Home Assistant. Add the backup locations and folders that hold your copies
    (Google Drive, SFTP, USB stick, network storage), or keep a downloaded copy file at hand.
-2. *Settings → Devices & services → MementoMori → Configure → Restore the history*. Choose a copy from the
-   list, or upload a file you downloaded earlier (the `.zip` from MementoMori or the `.tar` from a backup
-   location).
+2. *Configure → Restore the history*. Choose a copy from the list or upload your file.
 3. MementoMori reads and analyses the copy, and writes nothing yet. It shows how many series would be added,
    completed or left alone, and which entities in the copy no longer exist in this Home Assistant.
 4. Tick *Yes, write this history* to restore. It takes a full copy first, imports, waits for the recorder and
    reads every series back. A notification shows the result.
 
-*Configure → Download a copy* gives a one-hour link to any copy, including copies kept only in a backup
-location. The action **MementoMori: Restore history** does the same from scripts.
-
-A daily copy restores its full copy plus that day.
+A daily copy restores its full copy plus that day. The action **MementoMori: Restore history** does the same
+from scripts.
 
 ## Performance report (beta versions only)
 

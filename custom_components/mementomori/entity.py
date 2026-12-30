@@ -23,6 +23,9 @@ class MementoMoriEntity(Entity):
             manufacturer="DioxCorp",
             sw_version=manager.version,
             entry_type=DeviceEntryType.SERVICE,
+            # Link on the device page to the integration, where *Configure* opens the menu with
+            # settings, download and restore (a device page cannot open that menu directly).
+            configuration_url=f"homeassistant://config/integrations/integration/{DOMAIN}",
         )
 
     async def async_added_to_hass(self) -> None:
