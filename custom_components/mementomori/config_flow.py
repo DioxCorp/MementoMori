@@ -1,8 +1,12 @@
-"""Config flow: the daily copy time and extra destination folders."""
+"""Config flow (time, folders, backup locations) and the options menu (settings, download, restore)."""
 
 from __future__ import annotations
 
+import asyncio
 import os
+import shutil
+from functools import partial
+from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
@@ -10,7 +14,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 
-from . import locations
+from . import locations, texts
 from .const import CONF_DESTINATIONS, CONF_LOCATIONS, CONF_TIME, DEFAULT_TIME, DOMAIN, LOCAL_FOLDER, NAME
 
 
@@ -82,7 +86,27 @@ class MementoMoriConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class MementoMoriOptionsFlow(OptionsFlow):
+    """Menu: settings, download a copy, restore the history (analysed and confirmed first)."""
+
+    def __init__(self) -> None:
+        self._copy: str | None = None
+        self._upload: str | None = None
+        self._analysis: dict | None = None
+        self._task: asyncio.Task | None = None
+        self._error: str | None = None
+
+    @property
+    def _manager(self):
+        return self.config_entry.runtime_data
+
+    @property
+    def _es(self) -> bool:
+        return (self.hass.config.language or "en").lower().startswith("es")
+
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_show_menu(step_id="init", menu_options=["settings", "download", "restore"])
+
+    async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
             data, errors = await self.hass.async_add_executor_job(_check, self.hass, user_input)
@@ -90,8 +114,109 @@ class MementoMoriOptionsFlow(OptionsFlow):
                 return self.async_create_entry(data=data)
         current = user_input or self.config_entry.options
         return self.async_show_form(
-            step_id="init",
+            step_id="settings",
             data_schema=_schema(self.hass, current),
             errors=errors,
             description_placeholders={"local": self.hass.config.path(LOCAL_FOLDER)},
+        )
+
+    async def _copy_options(self) -> list[selector.SelectOptionDict]:
+        copies = await self._manager.async_all_copies()
+        return [selector.SelectOptionDict(value=name, label=texts.copy_label(name, where, self._es))
+                for name, where in copies.items()]
+
+    async def async_step_download(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                link = await self._manager.async_prepare_download(user_input["copy"], notify=False)
+            except Exception as err:  # noqa: BLE001 - shown in the form
+                errors["base"] = "failed"
+                self._error = str(err)
+            else:
+                return self.async_abort(reason="download_ready",
+                                        description_placeholders={"link": link, "copy": user_input["copy"]})
+        options = await self._copy_options()
+        if not options:
+            return self.async_abort(reason="no_copies")
+        return self.async_show_form(
+            step_id="download",
+            data_schema=vol.Schema({vol.Required("copy", default=options[0]["value"]): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.DROPDOWN))}),
+            errors=errors,
+            description_placeholders={"error": f"\n\n❌ {self._error}" if self._error else ""},
+        )
+
+    async def async_step_restore(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if self._manager.running:
+                errors["base"] = "busy"
+            elif user_input.get("file"):
+                self._upload, self._copy = user_input["file"], None
+                return await self.async_step_analyze()
+            elif user_input.get("copy"):
+                self._upload, self._copy = None, user_input["copy"]
+                return await self.async_step_analyze()
+            else:
+                errors["base"] = "choose_copy"
+        options = await self._copy_options()
+        fields: dict[Any, Any] = {}
+        if options:
+            fields[vol.Optional("copy")] = selector.SelectSelector(
+                selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.DROPDOWN))
+        fields[vol.Optional("file")] = selector.FileSelector(selector.FileSelectorConfig(accept=".zip,.tar"))
+        return self.async_show_form(step_id="restore", data_schema=vol.Schema(fields), errors=errors)
+
+    async def async_step_analyze(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Read the copy and work out what a restore would do (can take a minute)."""
+        if self._task is None:
+            self._task = self.hass.async_create_task(self._analyze())
+        if not self._task.done():
+            return self.async_show_progress(step_id="analyze", progress_action="analyzing",
+                                            progress_task=self._task)
+        task, self._task = self._task, None
+        try:
+            self._analysis = task.result()
+        except Exception as err:  # noqa: BLE001 - shown to the user
+            self._error = str(err) or type(err).__name__
+            return self.async_show_progress_done(next_step_id="analyze_failed")
+        return self.async_show_progress_done(next_step_id="confirm")
+
+    async def _analyze(self) -> dict:
+        if self._upload:
+            from homeassistant.components.file_upload import process_uploaded_file
+
+            def take() -> Path:
+                # The uploaded file lives only for this call: keep a private copy to unpack.
+                with process_uploaded_file(self.hass, self._upload) as path:
+                    target = self._manager.local_root / f".tmp_mementomori_upload{path.suffix or '.bin'}"
+                    shutil.copyfile(path, target)
+                    return target
+
+            target = await self.hass.async_add_executor_job(take)
+            try:
+                names = await self._manager.async_import_file(target)
+            except ValueError as err:
+                raise ValueError(texts.text("bad_file", self._es, error=err)) from err
+            finally:
+                await self.hass.async_add_executor_job(partial(target.unlink, missing_ok=True))
+            self._copy = names[-1]  # a daily (newest) restores with its full
+        return await self._manager.async_analyze(self._copy)
+
+    async def async_step_analyze_failed(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_abort(reason="analyze_failed", description_placeholders={"error": self._error or ""})
+
+    async def async_step_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None and "confirm" in user_input:
+            if not user_input.get("confirm"):
+                return self.async_abort(reason="restore_cancelled")
+            if self._manager.running:
+                return self.async_abort(reason="busy")
+            self._manager.async_restore_in_background(self._copy)
+            return self.async_abort(reason="restore_started", description_placeholders={"copy": self._copy})
+        return self.async_show_form(
+            step_id="confirm",
+            data_schema=vol.Schema({vol.Required("confirm", default=False): selector.BooleanSelector()}),
+            description_placeholders={"analysis": texts.analysis_text(self._analysis, self._es)},
         )

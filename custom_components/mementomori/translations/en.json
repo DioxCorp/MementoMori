@@ -24,10 +24,21 @@
     "error": {
       "not_absolute": "Write the full path of the folder, starting with /.",
       "is_local": "That is the local copy folder, which is always used. Add a different folder.",
-      "not_writable": "The folder does not exist or Home Assistant cannot write in it. Check that the USB stick or network storage is connected."
+      "not_writable": "The folder does not exist or Home Assistant cannot write in it. Check that the USB stick or network storage is connected.",
+      "failed": "The download could not be prepared.",
+      "busy": "Another MementoMori job is running; try again when it finishes.",
+      "choose_copy": "Choose a copy or upload a file."
     },
     "step": {
       "init": {
+        "title": "MementoMori",
+        "menu_options": {
+          "settings": "Settings (time and destinations)",
+          "download": "Download a copy",
+          "restore": "Restore the history"
+        }
+      },
+      "settings": {
         "title": "MementoMori",
         "description": "Copies are always kept in {local}. Other folders get a second copy.\n\nYou can also keep the copies away from home in Home Assistant's backup locations (Google Drive, OneDrive, SFTP, WebDAV, Synology...). First add its official integration in Settings → Devices & services; it then shows up here.",
         "data": {
@@ -35,7 +46,40 @@
           "destinations": "Other folders for copies",
           "locations": "Home Assistant backup locations (Google Drive, SFTP...)"
         }
+      },
+      "download": {
+        "title": "Download a copy",
+        "description": "Choose the copy. A daily copy is downloaded with its full copy. A copy that is only in Google Drive or another location is fetched here first.{error}",
+        "data": {
+          "copy": "Copy"
+        }
+      },
+      "restore": {
+        "title": "Restore the history",
+        "description": "Choose a copy from the list **or** upload a file you downloaded earlier from MementoMori (.zip) or from Google Drive (.tar).\n\nNothing is written yet: the copy is read and analysed first, and you will see what it would do.",
+        "data": {
+          "copy": "Copy",
+          "file": "Or upload a file"
+        }
+      },
+      "confirm": {
+        "title": "Restore this copy?",
+        "description": "{analysis}",
+        "data": {
+          "confirm": "Yes, write this history into Home Assistant"
+        }
       }
+    },
+    "progress": {
+      "analyzing": "Reading and analysing the copy. This can take a minute…"
+    },
+    "abort": {
+      "download_ready": "Copy ready: **[download {copy}]({link})**\n\nThe link works for one hour. Keep the file somewhere other than this machine.",
+      "no_copies": "There are no copies yet.",
+      "analyze_failed": "The copy could not be analysed: {error}",
+      "restore_cancelled": "Nothing was written.",
+      "restore_started": "Restoring {copy} in the background. A full copy of the current history is taken first. A notification shows the result when it finishes (it can take several minutes).",
+      "busy": "Another MementoMori job is running; try again when it finishes."
     }
   },
   "entity": {

@@ -111,3 +111,39 @@ def test_metadata_round_trip_into_a_copy_ref(tmp_path):
 def test_remote_name_says_it_is_not_a_home_assistant_backup():
     assert remote_name(NAME, "daily", True) == "MementoMori 2026-12-30 03.30 diaria (solo histórico de energía)"
     assert remote_name(NAME, "full", False) == "MementoMori 2026-12-30 03.30 full (energy history only)"
+
+
+def test_download_zip_with_full_and_daily_is_unpacked(tmp_path):
+    import zipfile
+
+    from core.remote import unpack_archive
+
+    full = make_copy(tmp_path / "src", "mementomori_2026-12-28_0330_full")
+    daily = make_copy(tmp_path / "src")
+    with zipfile.ZipFile(tmp_path / "d.zip", "w") as archive:
+        for folder in (full, daily):
+            for path in folder.iterdir():
+                archive.write(path, f"{folder.name}/{path.name}")
+    (tmp_path / "dest").mkdir()
+    assert unpack_archive(tmp_path / "d.zip", tmp_path / "dest") == [full.name, daily.name]
+    assert sorted(p.name for p in (tmp_path / "dest").iterdir()) == [full.name, daily.name]
+
+
+def test_foreign_or_broken_files_are_refused(tmp_path):
+    import zipfile
+
+    from core.remote import unpack_archive
+
+    (tmp_path / "dest").mkdir()
+    (tmp_path / "x.zip").write_bytes(b"not an archive at all")
+    with pytest.raises(ValueError):
+        unpack_archive(tmp_path / "x.zip", tmp_path / "dest")
+    with zipfile.ZipFile(tmp_path / "y.zip", "w") as archive:
+        archive.writestr("photos/cat.jpg", b"meow")
+    with pytest.raises(ValueError, match="unexpected entry"):
+        unpack_archive(tmp_path / "y.zip", tmp_path / "dest")
+    with zipfile.ZipFile(tmp_path / "z.zip", "w") as archive:
+        archive.writestr(f"{NAME}/SUMMARY.txt", b"no manifest")
+    with pytest.raises(ValueError, match="manifest"):
+        unpack_archive(tmp_path / "z.zip", tmp_path / "dest")
+    assert list((tmp_path / "dest").iterdir()) == []

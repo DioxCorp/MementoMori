@@ -60,7 +60,7 @@ from .core.backup import (
     read_header,
 )
 from .core.integrity import mirror_copy, read_manifest, verify_copy
-from .core.remote import copy_ref, extra_metadata, pack_copy, remote_name, unpack_copy
+from .core.remote import copy_ref, extra_metadata, pack_copy, remote_name, unpack_archive, unpack_copy
 from .core.report import (
     board_from_device_tree,
     build_report,
@@ -584,8 +584,7 @@ class MementoMoriManager:
 
     async def async_restore(self, copy: str, apply: bool, only: list[str] | None) -> dict:
         """Plan (and with ``apply``) restore a copy. Takes a full copy first when applying."""
-        if "/" in copy or not (copy.startswith(PREFIX) or copy.startswith("ha-stats_")):
-            raise HomeAssistantError(texts.text("bad_copy", self.language_es, copy=copy))
+        self._check_copy_name(copy)
         folder = await self._locate(copy)
         header = await self.hass.async_add_executor_job(read_header, folder)
         full_folder, daily_folder = folder, None
@@ -609,6 +608,10 @@ class MementoMoriManager:
             finally:
                 self.running = None
                 await self._save()
+
+    def _check_copy_name(self, copy: str) -> None:
+        if "/" in copy or not (copy.startswith(PREFIX) or copy.startswith("ha-stats_")):
+            raise HomeAssistantError(texts.text("bad_copy", self.language_es, copy=copy))
 
     def _find_copy(self, name: str) -> Path:
         """A copy folder by name: the local folder first, then the other destinations."""
@@ -692,17 +695,99 @@ class MementoMoriManager:
 
     # --- download ----------------------------------------------------------------------------
 
-    async def async_prepare_download(self) -> str:
-        """A temporary link to download the newest full copy (plus its newest daily) as one zip."""
-        copies = await self._usable_copies()
-        full = latest_full(copies)
-        if full is None:
-            raise HomeAssistantError(texts.text("nothing_to_download", self.language_es))
-        dailies = [c for c in copies if c.kind == "daily" and c.taken > full.taken]
-        names = [full.name] + ([dailies[-1].name] if dailies else [])
-        path = await async_create_download(self.hass, self.local_root, names)
-        self._notify("download", link=path, names=", ".join(names))
+    async def async_prepare_download(self, copy: str | None = None, notify: bool = True) -> str:
+        """A temporary link to download a copy as one zip (a daily goes with its full).
+
+        Without ``copy``: the newest full plus its newest daily. A copy that is only
+        in a backup location is fetched first.
+        """
+        if copy is None:
+            copies = await self._usable_copies()
+            full = latest_full(copies)
+            if full is None:
+                raise HomeAssistantError(texts.text("nothing_to_download", self.language_es))
+            dailies = [c for c in copies if c.kind == "daily" and c.taken > full.taken]
+            names = [full.name] + ([dailies[-1].name] if dailies else [])
+        else:
+            self._check_copy_name(copy)
+            header = await self.hass.async_add_executor_job(read_header, await self._locate(copy))
+            names = [header["base"], copy] if header.get("kind") == "daily" else [copy]
+        folders = [await self._locate(name) for name in names]
+        path = await async_create_download(self.hass, folders)
+        if notify:
+            self._notify("download", link=path, names=", ".join(names))
         return path
+
+    # --- choosing, importing and analysing copies (the options menu) ------------------------
+
+    async def async_all_copies(self) -> dict[str, list[str]]:
+        """Every copy MementoMori can reach, newest first: name -> where it is."""
+        found: dict[str, list[str]] = {}
+
+        def scan() -> None:
+            for root in self.all_roots:
+                where = "local" if root == self.local_root else str(root)
+                for ref in list_copies(root):
+                    found.setdefault(ref.name, []).append(where)
+
+        await self.hass.async_add_executor_job(scan)
+        agents = self._location_agents()
+        for agent_id in self.locations:
+            agent = agents.get(agent_id)
+            if agent is None:
+                continue
+            try:
+                async with asyncio.timeout(120):
+                    for backup in await locations.list_ours(agent):
+                        found.setdefault(backup.backup_id, []).append(self._location_label(agent_id, agent))
+            except Exception as err:  # noqa: BLE001 - list what can be reached
+                _LOGGER.warning("MementoMori could not list %s: %s", agent_id, err)
+        return dict(sorted(found.items(), key=lambda item: _taken_key(item[0]), reverse=True))
+
+    async def async_import_file(self, path: Path) -> list[str]:
+        """Copies inside an uploaded .zip or .tar, checked and put in the local folder."""
+        return await self.hass.async_add_executor_job(unpack_archive, path, self.local_root)
+
+    async def async_analyze(self, copy: str) -> dict:
+        """What restoring ``copy`` would do, without writing anything."""
+        summary = await self.async_restore(copy, apply=False, only=None)
+        from homeassistant.helpers import entity_registry as er
+
+        registry = er.async_get(self.hass)
+        missing = sorted(
+            item["statistic_id"] for item in summary["series"]
+            if ":" not in item["statistic_id"]
+            and registry.async_get(item["statistic_id"]) is None and self.hass.states.get(item["statistic_id"]) is None
+        )
+        writes = [i for i in summary["series"] if i["action"] in ("import_all", "prepend") and i["rows"]]
+        return {
+            "copy": copy,
+            "counts": summary["counts"],
+            "series": len(summary["series"]),
+            "rows_to_write": sum(i["rows"] for i in writes),
+            "missing": missing,
+            "errors": summary["errors"],
+        }
+
+    def async_restore_in_background(self, copy: str) -> None:
+        """Restore for real (after the user confirmed) and report the result in a notification."""
+
+        async def job() -> None:
+            try:
+                result = await self.async_restore(copy, apply=True, only=None)
+            except Exception as err:  # noqa: BLE001 - reported to the user
+                _LOGGER.exception("MementoMori restore failed")
+                self._notify("restore_failed", copy=copy, error=str(err) or type(err).__name__)
+                return
+            counts = result.get("counts", {})
+            errors = result.get("errors", [])
+            self._notify("restore_done", copy=copy, added=counts.get("import_all", 0),
+                         completed=counts.get("prepend", 0), present=counts.get("complete", 0),
+                         errors=len(errors), details="\n".join(
+                             f"- {e['statistic_id']}: {e['error']}" for e in errors[:10]) or "-",
+                         minutes=round(result.get("duration", 0) / 60, 1))
+
+        self.hass.async_create_background_task(job(), "mementomori_restore")
 
     # --- performance report (beta only) ---------------------------------------------------
 
@@ -741,6 +826,11 @@ class MementoMoriManager:
 
 
 # --- helpers run in the executor --------------------------------------------------------------
+
+
+def _taken_key(name: str) -> tuple[str, int]:
+    """Sort key for copy names: date and time, and a daily after a full of the same minute."""
+    return name.removeprefix(PREFIX).rsplit("_", 1)[0], name.endswith("_daily")
 
 
 def copy_end(now: datetime) -> datetime:

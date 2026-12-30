@@ -19,6 +19,8 @@ _TEXTS = {
     "nothing_to_download": ("There is no full copy to download yet.", "Todavía no hay ninguna copia completa que descargar."),
     "location_missing": ("The backup location {location} is not available (is its integration set up and working?).",
                          "El destino {location} no está disponible (¿está su integración instalada y funcionando?)."),
+    "bad_file": ("The file is not a MementoMori copy or is damaged: {error}",
+                 "El fichero no es una copia de MementoMori o está dañado: {error}"),
     "no_safety_copy": ("The safety copy before restoring failed, so nothing was restored.",
                        "Ha fallado la copia de seguridad previa, así que no se ha restaurado nada."),
 }
@@ -60,6 +62,20 @@ _NOTIFICATIONS = {
          "[Descarga la copia]({link}) ({names}). El enlace sirve durante una hora y solo para usuarios de este "
          "Home Assistant. Guarda el fichero en otro sitio que no sea esta máquina."),
     ),
+    "restore_done": (
+        ("MementoMori: history restored",
+         "Copy {copy} restored in {minutes} min.\n\n- Series added complete: {added}\n- Series completed with older "
+         "hours: {completed}\n- Series already complete: {present}\n- Series with problems: {errors}\n\n{details}\n\n"
+         "A full copy of the history as it was before was taken first."),
+        ("MementoMori: histórico restaurado",
+         "Copia {copy} restaurada en {minutes} min.\n\n- Series añadidas enteras: {added}\n- Series completadas con "
+         "horas antiguas: {completed}\n- Series que ya estaban completas: {present}\n- Series con problemas: {errors}"
+         "\n\n{details}\n\nAntes de empezar se hizo una copia completa del histórico tal como estaba."),
+    ),
+    "restore_failed": (
+        ("MementoMori: restore failed", "Restoring {copy} failed:\n\n`{error}`"),
+        ("MementoMori: la restauración ha fallado", "La restauración de {copy} ha fallado:\n\n`{error}`"),
+    ),
     "report": (
         ("MementoMori: performance report (beta)",
          "Thank you for helping! This report holds only versions, simplified hardware, sizes and timings: no "
@@ -71,6 +87,71 @@ _NOTIFICATIONS = {
          "rellenado]({link}) y pulsa Enviar, o copia este texto en el formulario:\n\n```\n{report}\n```"),
     ),
 }
+
+
+def copy_label(name: str, where: list[str], spanish: bool) -> str:
+    """'2026-12-30 20.54 · full · here, Google Drive' for the copy lists."""
+    from .core.schedule import parse_name
+
+    ref = parse_name(name)
+    if ref is None:
+        head = name
+    else:
+        kind = {"full": ("full", "completa"), "daily": ("daily", "diaria")}[ref.kind][1 if spanish else 0]
+        head = f"{ref.taken:%Y-%m-%d %H.%M} · {kind}"
+    here = "esta máquina" if spanish else "this machine"
+    places = ", ".join(here if w == "local" else w for w in where)
+    return f"{head} · {places}"
+
+
+def analysis_text(analysis: dict, spanish: bool) -> str:
+    """The analysis of a copy before restoring, as Markdown."""
+    counts = analysis["counts"]
+    missing = analysis["missing"]
+    errors = analysis["errors"]
+    if spanish:
+        lines = [
+            f"**Copia {analysis['copy']}**: {analysis['series']} series.",
+            "",
+            f"- Se añadirán enteras (Home Assistant no tiene nada): **{counts.get('import_all', 0)}**",
+            f"- Se completarán con horas más antiguas: **{counts.get('prepend', 0)}**",
+            f"- Ya están completas, no se tocan: **{counts.get('complete', 0)}**",
+            f"- Sin datos en la copia: **{counts.get('empty', 0)}**",
+            f"- Filas que se escribirán: **{analysis['rows_to_write']:,}**".replace(",", "."),
+        ]
+        if missing:
+            lines += ["", f"⚠️ **{len(missing)} series son de entidades que ya no existen** en este Home Assistant "
+                      "(¿renombradas o quitadas?). Se restaurarán con su nombre antiguo:"]
+            lines += [f"  - `{sid}`" for sid in missing[:15]]
+            if len(missing) > 15:
+                lines.append(f"  - … y {len(missing) - 15} más")
+        if errors:
+            lines += ["", f"❌ **{len(errors)} problemas** al leer la copia:"]
+            lines += [f"  - `{e['statistic_id']}`: {e['error']}" for e in errors[:10]]
+        lines += ["", "Nunca se sobrescriben las horas que Home Assistant grabó él mismo. Antes de escribir se hace "
+                  "una copia completa del histórico actual."]
+    else:
+        lines = [
+            f"**Copy {analysis['copy']}**: {analysis['series']} series.",
+            "",
+            f"- Added complete (Home Assistant has nothing): **{counts.get('import_all', 0)}**",
+            f"- Completed with older hours: **{counts.get('prepend', 0)}**",
+            f"- Already complete, left alone: **{counts.get('complete', 0)}**",
+            f"- No data in the copy: **{counts.get('empty', 0)}**",
+            f"- Rows to write: **{analysis['rows_to_write']:,}**",
+        ]
+        if missing:
+            lines += ["", f"⚠️ **{len(missing)} series belong to entities that no longer exist** in this Home "
+                      "Assistant (renamed or removed?). They will be restored under their old name:"]
+            lines += [f"  - `{sid}`" for sid in missing[:15]]
+            if len(missing) > 15:
+                lines.append(f"  - … and {len(missing) - 15} more")
+        if errors:
+            lines += ["", f"❌ **{len(errors)} problems** reading the copy:"]
+            lines += [f"  - `{e['statistic_id']}`: {e['error']}" for e in errors[:10]]
+        lines += ["", "Hours Home Assistant recorded itself are never overwritten. A full copy of the current "
+                  "history is taken before writing."]
+    return "\n".join(lines)
 
 
 def text(key: str, spanish: bool, **values) -> str:

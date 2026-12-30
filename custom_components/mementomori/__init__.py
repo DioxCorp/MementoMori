@@ -8,6 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
+from .download import async_cancel_downloads
 from .const import DOMAIN
 from .manager import MementoMoriManager
 from .services import async_register_services
@@ -36,6 +37,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MementoMoriConfigEntry) 
 
 async def async_unload_entry(hass: HomeAssistant, entry: MementoMoriConfigEntry) -> bool:
     await entry.runtime_data.async_stop()
+    async_cancel_downloads(hass)
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
