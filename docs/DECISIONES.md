@@ -189,6 +189,17 @@ podrá ofrecer, como **opción que el usuario activa**:
   de corte (la última hora terminada, con 15 min de margen) y no lee nada posterior.
 - Compresión nivel 6 en vez de 9: 31 % menos de procesador por un 5 % más de tamaño.
 
+### Beta 0.2.0b3: menú «Configurar», restaurar sin accidentes e icono (dueño, 30-12-2026)
+- «Configurar» abre un menú: **Ajustes**, **Descargar una copia** y **Restaurar el histórico**. Un botón no puede
+  abrir una descarga en el navegador, por eso la descarga va en el menú, con el enlace allí mismo.
+- Restaurar: eliges una copia de la lista (de todos los sitios, también Google Drive) **o subes un fichero**
+  (.zip descargado de MementoMori o .tar del destino). Primero se lee y se analiza sin escribir nada: series que se
+  añadirán, que se completarán y que ya están, filas a escribir, y **entidades de la copia que ya no existen**. Solo
+  se escribe si se marca a propósito «Sí, quiero escribir este histórico». Antes, copia completa de seguridad; al
+  terminar, aviso con el resultado.
+- Icono: cerebro de perfil con ramas de circuito por dentro (estilo de las ramas de HA, dibujo propio), azul
+  #18BCF2 sobre blanco. Fuente en `docs/images/logo.svg`; HA lo lee de `custom_components/mementomori/brand/`.
+
 ## 9. Pendiente de decidir con el dueño
 - Primer beta tester: Raspberry Pi 4 con un medidor de 3 pinzas (casa real, pocas series), instalado por HACS;
   manda el informe de rendimiento.

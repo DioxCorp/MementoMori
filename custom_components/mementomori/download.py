@@ -28,26 +28,26 @@ LINK_LIFETIME = timedelta(hours=1)
 _KEY = f"{DOMAIN}_downloads"
 
 
-def _build_zip(root: Path, names: list[str]) -> Path:
+def _build_zip(folders: list[Path]) -> Path:
     folder = Path(tempfile.mkdtemp(prefix=f"{DOMAIN}_"))
-    target = folder / f"{names[0]}.zip"
+    target = folder / f"{folders[-1].name}.zip"
     # The files inside are already compressed: store them as they are.
     with zipfile.ZipFile(target, "w", zipfile.ZIP_STORED) as archive:
-        for name in names:
-            for path in sorted((root / name).iterdir()):
+        for copy in folders:
+            for path in sorted(copy.iterdir()):
                 if path.is_file():
-                    archive.write(path, f"{name}/{path.name}")
+                    archive.write(path, f"{copy.name}/{path.name}")
     os.chmod(target, 0o600)
     return target
 
 
-async def async_create_download(hass: HomeAssistant, root: Path, names: list[str]) -> str:
-    """Build the zip and return a signed link to it."""
+async def async_create_download(hass: HomeAssistant, folders: list[Path]) -> str:
+    """Build the zip of these copy folders and return a signed link to it."""
     downloads: dict[str, Path] = hass.data.setdefault(_KEY, {})
     if not hass.data.get(f"{_KEY}_view"):
         hass.http.register_view(DownloadView())
         hass.data[f"{_KEY}_view"] = True
-    target = await hass.async_add_executor_job(_build_zip, root, names)
+    target = await hass.async_add_executor_job(_build_zip, folders)
     token = os.urandom(16).hex()
     downloads[token] = target
 
@@ -57,8 +57,18 @@ async def async_create_download(hass: HomeAssistant, root: Path, names: list[str
         if path is not None:
             hass.async_add_executor_job(shutil.rmtree, path.parent, True)
 
-    async_call_later(hass, LINK_LIFETIME.total_seconds(), _expire)
+    timers: list = hass.data.setdefault(f"{_KEY}_timers", [])
+    timers.append(async_call_later(hass, LINK_LIFETIME.total_seconds(), _expire))
     return async_sign_path(hass, URL.format(token=token), LINK_LIFETIME)
+
+
+@callback
+def async_cancel_downloads(hass: HomeAssistant) -> None:
+    """Forget every pending link and remove its zip (when MementoMori is unloaded)."""
+    for cancel in hass.data.pop(f"{_KEY}_timers", []):
+        cancel()
+    for path in hass.data.pop(_KEY, {}).values():
+        hass.async_add_executor_job(shutil.rmtree, path.parent, True)
 
 
 class DownloadView(HomeAssistantView):

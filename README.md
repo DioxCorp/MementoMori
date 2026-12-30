@@ -72,12 +72,18 @@ Requires Home Assistant 2026.12 or newer with the default recorder.
 
 ## Restoring after a reinstall
 
-1. Install MementoMori in the new Home Assistant and add the folder that holds your copies
-   (USB stick, network storage), or copy a copy folder into `/config/mementomori`.
-2. Call the action **MementoMori: Restore history** with the copy's folder name, *without* "Apply": it
-   lists what it would do for each series.
-3. Call it again with "Apply". It takes a full copy first, imports, waits for the recorder and reads every
-   series back to check it.
+1. Install MementoMori in the new Home Assistant. Add the backup locations and folders that hold your copies
+   (Google Drive, SFTP, USB stick, network storage), or keep a downloaded copy file at hand.
+2. *Settings → Devices & services → MementoMori → Configure → Restore the history*. Choose a copy from the
+   list, or upload a file you downloaded earlier (the `.zip` from MementoMori or the `.tar` from a backup
+   location).
+3. MementoMori reads and analyses the copy, and writes nothing yet. It shows how many series would be added,
+   completed or left alone, and which entities in the copy no longer exist in this Home Assistant.
+4. Tick *Yes, write this history* to restore. It takes a full copy first, imports, waits for the recorder and
+   reads every series back. A notification shows the result.
+
+*Configure → Download a copy* gives a one-hour link to any copy, including copies kept only in a backup
+location. The action **MementoMori: Restore history** does the same from scripts.
 
 A daily copy restores its full copy plus that day.
 

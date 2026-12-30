@@ -24,10 +24,21 @@
     "error": {
       "not_absolute": "Escribe la ruta completa de la carpeta, empezando por /.",
       "is_local": "Esa es la carpeta de copias local, que se usa siempre. Añade una carpeta distinta.",
-      "not_writable": "La carpeta no existe o Home Assistant no puede escribir en ella. Comprueba que el pendrive o el almacenamiento de red están conectados."
+      "not_writable": "La carpeta no existe o Home Assistant no puede escribir en ella. Comprueba que el pendrive o el almacenamiento de red están conectados.",
+      "failed": "No se ha podido preparar la descarga.",
+      "busy": "Ya hay una tarea de MementoMori en marcha; inténtalo cuando termine.",
+      "choose_copy": "Elige una copia o sube un fichero."
     },
     "step": {
       "init": {
+        "title": "MementoMori",
+        "menu_options": {
+          "settings": "Ajustes (hora y destinos)",
+          "download": "Descargar una copia",
+          "restore": "Restaurar el histórico"
+        }
+      },
+      "settings": {
         "title": "MementoMori",
         "description": "Las copias se guardan siempre en {local}. En las otras carpetas se guarda una segunda copia.\n\nTambién puedes guardar las copias fuera de casa en los destinos de copias de seguridad de Home Assistant (Google Drive, OneDrive, SFTP, WebDAV, Synology...). Primero añade su integración oficial en Ajustes → Dispositivos y servicios; después aparecerá aquí.",
         "data": {
@@ -35,7 +46,40 @@
           "destinations": "Otras carpetas para las copias",
           "locations": "Destinos de copias de Home Assistant (Google Drive, SFTP...)"
         }
+      },
+      "download": {
+        "title": "Descargar una copia",
+        "description": "Elige la copia. Una diaria se descarga junto con su completa. Si solo está en Google Drive u otro destino, primero se trae aquí.{error}",
+        "data": {
+          "copy": "Copia"
+        }
+      },
+      "restore": {
+        "title": "Restaurar el histórico",
+        "description": "Elige una copia de la lista **o** sube un fichero que descargaste antes de MementoMori (.zip) o de Google Drive (.tar).\n\nNo se escribe nada todavía: primero se lee y se analiza la copia, y verás qué haría.",
+        "data": {
+          "copy": "Copia",
+          "file": "O sube un fichero"
+        }
+      },
+      "confirm": {
+        "title": "¿Restaurar esta copia?",
+        "description": "{analysis}",
+        "data": {
+          "confirm": "Sí, quiero escribir este histórico en Home Assistant"
+        }
       }
+    },
+    "progress": {
+      "analyzing": "Leyendo y analizando la copia. Puede tardar un minuto…"
+    },
+    "abort": {
+      "download_ready": "Copia lista: **[descarga {copy}]({link})**\n\nEl enlace sirve durante una hora. Guarda el fichero en otro sitio que no sea esta máquina.",
+      "no_copies": "Todavía no hay ninguna copia.",
+      "analyze_failed": "No se ha podido analizar la copia: {error}",
+      "restore_cancelled": "No se ha escrito nada.",
+      "restore_started": "Restaurando {copy} en segundo plano. Primero se hace una copia completa del histórico actual. Al terminar verás un aviso con el resultado (puede tardar varios minutos).",
+      "busy": "Ya hay una tarea de MementoMori en marcha; inténtalo cuando termine."
     }
   },
   "entity": {
