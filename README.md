@@ -1,4 +1,24 @@
-# MementoMori
+<p align="center">
+  <img src="https://raw.githubusercontent.com/DioxCorp/MementoMori/main/docs/images/logo.svg" alt="MementoMori logo" width="160">
+</p>
+
+<h1 align="center">MementoMori</h1>
+
+<p align="center"><b>Your long-term energy history, kept alive.</b></p>
+
+<p align="center">
+  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=DioxCorp&amp;repository=MementoMori&amp;category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open your Home Assistant instance and open this repository in the Marketplace"></a>
+  <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=mementomori"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Open your Home Assistant instance and add the MementoMori integration"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/DioxCorp/MementoMori/releases"><img src="https://img.shields.io/github/v/release/DioxCorp/MementoMori?label=release" alt="Latest release"></a>
+  <a href="https://github.com/DioxCorp/MementoMori/releases"><img src="https://img.shields.io/github/v/release/DioxCorp/MementoMori?include_prereleases&amp;label=beta&amp;color=orange" alt="Latest beta"></a>
+  <img src="https://img.shields.io/badge/Home%20Assistant-2026.12%2B-41BDF5.svg" alt="Home Assistant 2026.12+">
+  <a href="https://github.com/DioxCorp/MementoMori/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/DioxCorp/MementoMori/tests.yml?branch=main&amp;label=tests" alt="Tests"></a>
+  <a href="https://github.com/DioxCorp/MementoMori/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/DioxCorp/MementoMori/validate.yml?branch=main&amp;label=Marketplace%20%2F%20hassfest" alt="Marketplace / hassfest validation"></a>
+  <a href="https://github.com/DioxCorp/MementoMori/blob/main/LICENSE"><img src="https://img.shields.io/github/license/DioxCorp/MementoMori?label=license" alt="License: MIT"></a>
+</p>
 
 *Remember you will die.* Home Assistant installations die: SD cards wear out, databases get damaged,
 reinstalls happen. **MementoMori keeps your long-term energy history alive** without restoring a whole
@@ -8,7 +28,7 @@ It copies the recorder's **long-term statistics** (the hourly data behind the En
 statistics graph) to portable files, keeps them on more than one disk, checks them, and restores them into
 a new or damaged Home Assistant, joining the old history to the new one without jumps.
 
-> **Status: beta (0.1.0b1).** Copies and checks are read-only for your Home Assistant. Restoring writes
+> **Status: beta (0.2).** Copies and checks are read-only for your Home Assistant. Restoring writes
 > statistics: it always shows a dry run first and takes a fresh copy before writing.
 
 ## What it does
