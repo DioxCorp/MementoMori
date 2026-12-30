@@ -17,6 +17,8 @@ _TEXTS = {
     "copy_not_found": ("Copy {copy} was not found in any destination.",
                        "No se encuentra la copia {copy} en ningún destino."),
     "nothing_to_download": ("There is no full copy to download yet.", "Todavía no hay ninguna copia completa que descargar."),
+    "location_missing": ("The backup location {location} is not available (is its integration set up and working?).",
+                         "El destino {location} no está disponible (¿está su integración instalada y funcionando?)."),
     "no_safety_copy": ("The safety copy before restoring failed, so nothing was restored.",
                        "Ha fallado la copia de seguridad previa, así que no se ha restaurado nada."),
 }

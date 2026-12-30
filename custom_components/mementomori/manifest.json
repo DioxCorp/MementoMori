@@ -1,14 +1,21 @@
 {
   "domain": "mementomori",
   "name": "MementoMori",
-  "codeowners": ["@DioxCorp"],
+  "after_dependencies": [
+    "backup"
+  ],
+  "codeowners": [
+    "@DioxCorp"
+  ],
   "config_flow": true,
-  "dependencies": ["recorder"],
+  "dependencies": [
+    "recorder"
+  ],
   "documentation": "https://github.com/DioxCorp/MementoMori",
   "integration_type": "service",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/DioxCorp/MementoMori/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.1.0b1"
+  "version": "0.2.0b1"
 }

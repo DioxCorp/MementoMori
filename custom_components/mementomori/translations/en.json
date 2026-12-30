@@ -11,10 +11,11 @@
     "step": {
       "user": {
         "title": "MementoMori",
-        "description": "Copies of the long-term energy history are always kept in {local}. A full copy every 10 days and a small daily copy the other days.\n\nAdd other folders to keep a second copy outside this disk: network storage added in Settings → System → Storage (under /share or /media) or a USB stick.",
+        "description": "Copies of the long-term energy history are always kept in {local}. A full copy every 10 days and a small daily copy the other days.\n\nAdd other folders to keep a second copy outside this disk: network storage added in Settings → System → Storage (under /share or /media) or a USB stick.\n\nYou can also keep the copies away from home in Home Assistant's backup locations (Google Drive, OneDrive, SFTP, WebDAV, Synology...). First add its official integration in Settings → Devices & services; it then shows up here.",
         "data": {
           "time": "Time of the daily copy",
-          "destinations": "Other folders for copies"
+          "destinations": "Other folders for copies",
+          "locations": "Home Assistant backup locations (Google Drive, SFTP...)"
         }
       }
     }
@@ -28,10 +29,11 @@
     "step": {
       "init": {
         "title": "MementoMori",
-        "description": "Copies are always kept in {local}. Other folders get a second copy.",
+        "description": "Copies are always kept in {local}. Other folders get a second copy.\n\nYou can also keep the copies away from home in Home Assistant's backup locations (Google Drive, OneDrive, SFTP, WebDAV, Synology...). First add its official integration in Settings → Devices & services; it then shows up here.",
         "data": {
           "time": "Time of the daily copy",
-          "destinations": "Other folders for copies"
+          "destinations": "Other folders for copies",
+          "locations": "Home Assistant backup locations (Google Drive, SFTP...)"
         }
       }
     }

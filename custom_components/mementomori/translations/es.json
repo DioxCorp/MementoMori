@@ -11,10 +11,11 @@
     "step": {
       "user": {
         "title": "MementoMori",
-        "description": "Las copias del histórico de energía se guardan siempre en {local}. Una copia completa cada 10 días y una pequeña diaria el resto de días.\n\nAñade otras carpetas para tener una segunda copia fuera de este disco: un almacenamiento de red añadido en Ajustes → Sistema → Almacenamiento (en /share o /media) o un pendrive USB.",
+        "description": "Las copias del histórico de energía se guardan siempre en {local}. Una copia completa cada 10 días y una pequeña diaria el resto de días.\n\nAñade otras carpetas para tener una segunda copia fuera de este disco: un almacenamiento de red añadido en Ajustes → Sistema → Almacenamiento (en /share o /media) o un pendrive USB.\n\nTambién puedes guardar las copias fuera de casa en los destinos de copias de seguridad de Home Assistant (Google Drive, OneDrive, SFTP, WebDAV, Synology...). Primero añade su integración oficial en Ajustes → Dispositivos y servicios; después aparecerá aquí.",
         "data": {
           "time": "Hora de la copia diaria",
-          "destinations": "Otras carpetas para las copias"
+          "destinations": "Otras carpetas para las copias",
+          "locations": "Destinos de copias de Home Assistant (Google Drive, SFTP...)"
         }
       }
     }
@@ -28,10 +29,11 @@
     "step": {
       "init": {
         "title": "MementoMori",
-        "description": "Las copias se guardan siempre en {local}. En las otras carpetas se guarda una segunda copia.",
+        "description": "Las copias se guardan siempre en {local}. En las otras carpetas se guarda una segunda copia.\n\nTambién puedes guardar las copias fuera de casa en los destinos de copias de seguridad de Home Assistant (Google Drive, OneDrive, SFTP, WebDAV, Synology...). Primero añade su integración oficial en Ajustes → Dispositivos y servicios; después aparecerá aquí.",
         "data": {
           "time": "Hora de la copia diaria",
-          "destinations": "Otras carpetas para las copias"
+          "destinations": "Otras carpetas para las copias",
+          "locations": "Destinos de copias de Home Assistant (Google Drive, SFTP...)"
         }
       }
     }

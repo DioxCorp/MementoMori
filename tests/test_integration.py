@@ -91,7 +91,7 @@ async def test_config_flow_checks_folders(hass, folders):
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"time": "04:15:00", "destinations": [str(usb) + "/", str(usb)]})
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["options"] == {"time": "04:15:00", "destinations": [str(usb)]}
+    assert result["options"] == {"time": "04:15:00", "destinations": [str(usb)], "locations": []}
 
 
 async def test_full_then_daily_then_full_when_old_hours_change(hass, folders):

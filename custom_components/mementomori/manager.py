@@ -12,6 +12,7 @@ import logging
 import os
 import shutil
 import time
+from functools import partial
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -28,19 +29,21 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers.event import async_call_later, async_track_time_change
 from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
-from . import texts
+from . import locations, texts
 from .const import (
     CONF_DESTINATIONS,
+    CONF_LOCATIONS,
     CONF_TIME,
     DEFAULT_TIME,
     DOMAIN,
     FREE_SPACE_MARGIN_MB,
     LOCAL_FOLDER,
+    LOCATION_TIMEOUT,
     READ_BATCH,
     RUNS_KEPT,
     SIGNAL_UPDATED,
@@ -56,7 +59,8 @@ from .core.backup import (
     merged_series,
     read_header,
 )
-from .core.integrity import mirror_copy, verify_copy
+from .core.integrity import mirror_copy, read_manifest, verify_copy
+from .core.remote import copy_ref, extra_metadata, pack_copy, remote_name, unpack_copy
 from .core.report import (
     board_from_device_tree,
     build_report,
@@ -108,6 +112,11 @@ class MementoMoriManager:
         return [Path(p) for p in self.entry.options.get(CONF_DESTINATIONS, [])]
 
     @property
+    def locations(self) -> list[str]:
+        """Home Assistant backup locations (agent ids) chosen by the user."""
+        return list(self.entry.options.get(CONF_LOCATIONS, []))
+
+    @property
     def all_roots(self) -> list[Path]:
         return [self.local_root, *self.destinations]
 
@@ -130,10 +139,17 @@ class MementoMoriManager:
 
     @callback
     def async_start(self) -> None:
+        if self.locations:
+            # Backup locations load after us; list what they hold a little later.
+            self._unsub.append(async_call_later(self.hass, 120, self._refresh_later))
         hh, mm, *_ = (self.entry.options.get(CONF_TIME) or DEFAULT_TIME).split(":")
         self._unsub.append(
             async_track_time_change(self.hass, self._scheduled, hour=int(hh), minute=int(mm), second=0)
         )
+
+    @callback
+    def _refresh_later(self, _now: datetime) -> None:
+        self.hass.async_create_background_task(self._async_refresh_space(remote=True), "mementomori_space")
 
     async def async_stop(self) -> None:
         for unsub in self._unsub:
@@ -279,10 +295,15 @@ class MementoMoriManager:
             t0 = time.monotonic()
             run["destinations"] = await self._mirror(folder, kind, base.name if base else None)
             timings["mirror"] = time.monotonic() - t0
+            if self.locations:
+                t0 = time.monotonic()
+                run["locations"] = await self._upload_all(folder, base.name if base else None)
+                timings["upload"] = time.monotonic() - t0
             t0 = time.monotonic()
             run["deleted"] = await self._retention(now_local.date())
+            run["deleted"] += await self._retention_locations(now_local.date())
             timings["retention"] = time.monotonic() - t0
-            failed = [d for d in run["destinations"] if not d["ok"]]
+            failed = [d for d in run["destinations"] + run.get("locations", []) if not d["ok"]]
             run["ok"] = not failed
             if failed:
                 self._notify("destination_failed", count=len(failed),
@@ -301,7 +322,7 @@ class MementoMoriManager:
         if run.get("ok"):
             self.status["last_success"] = run
         self.status["runs"] = (self.status.get("runs", []) + [run])[-RUNS_KEPT:]
-        await self._async_refresh_space()
+        await self._async_refresh_space(remote=True)
         return run
 
     async def _check_space(self, kind: str) -> None:
@@ -331,6 +352,150 @@ class MementoMoriManager:
             results.append(result)
         return results
 
+    # --- backup locations (Google Drive, SFTP...) ---------------------------------------
+
+    def _location_agents(self) -> dict[str, Any]:
+        return locations.available(self.hass)
+
+    def _location_label(self, agent_id: str, agent=None) -> str:
+        return locations.label(agent, self.hass) if agent is not None else agent_id
+
+    async def _upload_all(self, folder: Path, base: str | None) -> list[dict]:
+        """Send the new copy (and its full, if missing there) to every chosen location."""
+        results = []
+        agents = self._location_agents()
+        for agent_id in self.locations:
+            agent = agents.get(agent_id)
+            result = {"path": self._location_label(agent_id, agent), "kind": f"location:{agent_id.split('.')[0]}",
+                      "ok": True}
+            try:
+                if agent is None:
+                    raise HomeAssistantError(texts.text("location_missing", self.language_es, location=agent_id))
+                present = {b.backup_id for b in await locations.list_ours(agent)}
+                for name in ([base] if base else []) + [folder.name]:
+                    if name not in present:
+                        await self._upload_one(agent, self.local_root / name)
+            except Exception as err:  # noqa: BLE001 - one location failing must not stop the others
+                _LOGGER.warning("MementoMori upload to %s failed: %s", agent_id, err)
+                result.update(ok=False, error=str(err) or type(err).__name__, error_type=type(err).__name__)
+            results.append(result)
+        return results
+
+    async def _upload_one(self, agent, folder: Path) -> None:
+        tar = self.local_root / f".tmp_{folder.name}.tar"
+        try:
+            manifest = await self.hass.async_add_executor_job(read_manifest, folder)
+            sha = await self.hass.async_add_executor_job(pack_copy, folder, tar)
+            size = (await self.hass.async_add_executor_job(tar.stat)).st_size
+            async with asyncio.timeout(LOCATION_TIMEOUT):
+                await locations.upload(
+                    self.hass, agent, tar, backup_id=folder.name,
+                    name=remote_name(folder.name, manifest.get("kind", ""), self.language_es),
+                    date=manifest.get("created_at") or dt_util.utcnow().isoformat(),
+                    size=size, extra=extra_metadata(manifest, sha))
+        finally:
+            await self.hass.async_add_executor_job(partial(tar.unlink, missing_ok=True))
+
+    async def _download_one(self, agent, backup_id: str, dest_root: Path) -> Path:
+        """Download a copy from a location and unpack it (verified) into ``dest_root``."""
+        tar = self.local_root / f".tmp_{backup_id}.tar"
+        try:
+            async with asyncio.timeout(LOCATION_TIMEOUT):
+                await locations.download(self.hass, agent, backup_id, tar)
+            return await self.hass.async_add_executor_job(unpack_copy, tar, dest_root, backup_id)
+        finally:
+            await self.hass.async_add_executor_job(partial(tar.unlink, missing_ok=True))
+
+    async def _retention_locations(self, today: date) -> int:
+        """Apply the same keeping rules to every chosen location."""
+        deleted = 0
+        agents = self._location_agents()
+        for agent_id in self.locations:
+            agent = agents.get(agent_id)
+            if agent is None:
+                continue
+            try:
+                refs = [ref for b in await locations.list_ours(agent)
+                        if (ref := copy_ref(b.backup_id, b.extra_metadata)) is not None]
+                _keep, delete = plan_retention(refs, today, self.policy)
+                for name in delete:
+                    if name.startswith(PREFIX):
+                        await locations.delete(agent, name)
+                        deleted += 1
+            except Exception as err:  # noqa: BLE001 - try again on the next copy
+                _LOGGER.warning("MementoMori clean-up in %s failed: %s", agent_id, err)
+        return deleted
+
+    async def _verify_locations(self, local_broken: list[str]) -> tuple[int, list[str], list[str]]:
+        """Download every copy from every location and check it like a local one.
+
+        A damaged copy is sent again from the local copy when that one is intact.
+        Returns (copies checked, problems left, repaired copies).
+        """
+        checked, problems, repaired = 0, [], []
+        agents = self._location_agents()
+        scratch = self.local_root / f".tmp_{PREFIX}verify"
+        for agent_id in self.locations:
+            agent = agents.get(agent_id)
+            label = self._location_label(agent_id, agent)
+            if agent is None:
+                problems.append(f"{label}: " + texts.text("location_missing", self.language_es, location=agent_id))
+                continue
+            try:
+                backups = await locations.list_ours(agent)
+            except Exception as err:  # noqa: BLE001
+                problems.append(f"{label}: {err or type(err).__name__}")
+                continue
+            for backup in backups:
+                name = backup.backup_id
+                checked += 1
+                await self.hass.async_add_executor_job(partial(shutil.rmtree, scratch, ignore_errors=True))
+                await self.hass.async_add_executor_job(partial(scratch.mkdir, parents=True))
+                problem = None
+                try:
+                    await self._download_one(agent, name, scratch)
+                except Exception as err:  # noqa: BLE001 - a damaged or unreadable copy
+                    problem = str(err) or type(err).__name__
+                finally:
+                    await self.hass.async_add_executor_job(partial(shutil.rmtree, scratch, ignore_errors=True))
+                if problem is None:
+                    continue
+                local = self.local_root / name
+                if name not in local_broken and await self.hass.async_add_executor_job(local.is_dir):
+                    try:
+                        await locations.delete(agent, name)
+                        await self._upload_one(agent, local)
+                        repaired.append(f"{label}: {name}")
+                        continue
+                    except Exception as err:  # noqa: BLE001
+                        problem = f"{problem}; repair failed: {err or type(err).__name__}"
+                problems.append(f"{label}: {name}: {problem}")
+        return checked, problems, repaired
+
+    async def _find_in_locations(self, name: str) -> Path | None:
+        """Bring a copy that is only in a backup location into the local folder."""
+        agents = self._location_agents()
+        for agent_id in self.locations:
+            agent = agents.get(agent_id)
+            if agent is None:
+                continue
+            try:
+                present = {b.backup_id for b in await locations.list_ours(agent)}
+                if name in present:
+                    return await self._download_one(agent, name, self.local_root)
+            except Exception as err:  # noqa: BLE001 - try the next location
+                _LOGGER.warning("MementoMori could not fetch %s from %s: %s", name, agent_id, err)
+        return None
+
+    async def _locate(self, name: str) -> Path:
+        try:
+            return await self.hass.async_add_executor_job(self._find_copy, name)
+        except HomeAssistantError:
+            folder = await self._find_in_locations(name)
+            if folder is None:
+                raise
+            return folder
+
     async def _retention(self, today: date) -> int:
         def work() -> int:
             deleted = 0
@@ -358,6 +523,11 @@ class MementoMoriManager:
                 began = time.monotonic()
                 checked, problems, broken, repaired = await self.hass.async_add_executor_job(
                     _verify_all, self.all_roots, self.local_root)
+                if self.locations:
+                    r_checked, r_problems, r_repaired = await self._verify_locations(broken)
+                    checked += r_checked
+                    problems += r_problems
+                    repaired += r_repaired
                 result = {
                     "finished": dt_util.utcnow().isoformat(),
                     "copies": checked,
@@ -377,11 +547,34 @@ class MementoMoriManager:
             finally:
                 self.running = None
                 await self._save()
+                await self._async_refresh_space(remote=True)
 
     # --- space -----------------------------------------------------------------------------
 
-    async def _async_refresh_space(self) -> None:
-        self.space = await self.hass.async_add_executor_job(_space, self.all_roots, self.local_root)
+    async def _async_refresh_space(self, remote: bool = False) -> None:
+        space = await self.hass.async_add_executor_job(_space, self.all_roots, self.local_root)
+        old = self.space
+        agents = self._location_agents() if self.locations else {}
+        for agent_id in self.locations:
+            key = f"location:{agent_id}"
+            if not remote:
+                if key in old:
+                    space[key] = old[key]
+                continue
+            agent = agents.get(agent_id)
+            item: dict[str, Any] = {"path": self._location_label(agent_id, agent),
+                                    "kind": f"location:{agent_id.split('.')[0]}", "ok": agent is not None}
+            if agent is not None:
+                try:
+                    async with asyncio.timeout(120):
+                        backups = await locations.list_ours(agent)
+                    item.update(names=[b.backup_id for b in backups], copies=len(backups),
+                                used_mb=round(sum(b.size for b in backups) / 1e6, 1))
+                except Exception as err:  # noqa: BLE001 - shown as not available
+                    _LOGGER.debug("MementoMori could not list %s: %s", agent_id, err)
+                    item["ok"] = False
+            space[key] = item
+        self.space = space
         async_dispatcher_send(self.hass, SIGNAL_UPDATED)
 
     # --- restore ---------------------------------------------------------------------------
@@ -390,14 +583,14 @@ class MementoMoriManager:
         """Plan (and with ``apply``) restore a copy. Takes a full copy first when applying."""
         if "/" in copy or not (copy.startswith(PREFIX) or copy.startswith("ha-stats_")):
             raise HomeAssistantError(texts.text("bad_copy", self.language_es, copy=copy))
-        folder = await self.hass.async_add_executor_job(self._find_copy, copy)
+        folder = await self._locate(copy)
         header = await self.hass.async_add_executor_job(read_header, folder)
         full_folder, daily_folder = folder, None
         if header["kind"] == "daily":
             # The daily's full, preferably next to it.
             full_folder = folder.parent / header["base"]
             if not await self.hass.async_add_executor_job(full_folder.is_dir):
-                full_folder = await self.hass.async_add_executor_job(self._find_copy, header["base"])
+                full_folder = await self._locate(header["base"])
             daily_folder = folder
         if apply:
             backup = await self.async_backup(force_full=True)
@@ -577,7 +770,10 @@ def _clean_temporary(roots: list[Path]) -> None:
     for root in roots:
         if root.is_dir():
             for path in root.glob(f".tmp_{PREFIX}*"):
-                shutil.rmtree(path, ignore_errors=True)
+                if path.is_dir():
+                    shutil.rmtree(path, ignore_errors=True)
+                else:
+                    path.unlink(missing_ok=True)
 
 
 def _verify_all(roots: list[Path], local: Path) -> tuple[int, list[str], list[str], list[str]]:

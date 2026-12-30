@@ -45,14 +45,19 @@ panel de Energía) sobreviva a cualquier reinstalación, sin depender de restaur
   conectado, almacenamiento montado en la Raspberry/HA o un ordenador de la red local. Se comprueba que estén, que la
   suma coincida y que se puedan abrir; si falta o falla alguna, aviso en HA. Hay que medir cuánto tarda en una
   Raspberry antes de dar la frecuencia por buena.
-- **Nube** (0.2): no se revisa periódicamente. La integración muestra la suma de verificación de cada copia y es el
-  usuario quien la comprueba si quiere; la nube es una copia más, además de las que siempre hay en local.
+- **Destinos de copias de HA** (Google Drive, SFTP…; 0.2, dueño, 30-12-2026): también se comprueban solos cada
+  semana. Se descarga cada copia, se compara su suma de verificación y se abre; si está dañada y la local está bien,
+  se borra allí y se vuelve a subir (sustituye a la idea anterior de que el usuario comprobara la nube a mano).
 
 ### Dónde
 - **0.1**: carpeta dentro de HA (siempre) + cualquier carpeta que HA vea: almacenamiento de red añadido en HA
   (NAS, carpeta compartida de un PC; `/share/…`) y **pendrive USB** (por comprobar cómo lo expone HA OS).
   **Botón de descarga** en el panel. Lista de las copias que hay en cada destino.
-- **0.2**: nube (Google Drive…) y **SFTP** con usuario y contraseña, junto con las demás funciones de red.
+- **0.2** (dueño, 30-12-2026): **siempre las integraciones oficiales que ya existen**. MementoMori usa los
+  *destinos de copias de seguridad* de HA (la misma pieza que usan las copias propias de HA): Google Drive, OneDrive,
+  Dropbox, SFTP, WebDAV, Synology, S3, Backblaze… sirven todos igual sin programar cada uno. FTP clásico no existe
+  como integración oficial, así que no se ofrece (SFTP sí). Se excluyen el disco propio de HA (ya está la carpeta
+  local) y Home Assistant Cloud (guarda una sola copia y se perdería la copia real del usuario).
 - Pensado para el usuario típico (Raspberry Pi), no solo para la casa del autor: no se puede dar por hecho un NAS.
   Si HA vive en una máquina virtual dentro del propio NAS, una copia solo ahí no basta.
 
@@ -155,7 +160,26 @@ podrá ofrecer, como **opción que el usuario activa**:
 - Avisos (notificaciones de HA): copia fallida, destino que falla o sin espacio, copias dañadas, histórico
   que encoge. Sensor «Problema» encendido mientras haya algo que mirar.
 
-## 8. Pendiente de decidir con el dueño
+## 8. Segunda beta 0.2.0b1: destinos de copias de HA (30-12-2026)
+- En la configuración, lista con los destinos de copias de HA disponibles; el usuario marca los que quiera.
+- Cada copia viaja como un único `.tar` sin comprimir (lo de dentro ya va comprimido) con el nombre de la copia.
+  La suma de verificación del tar, el tipo y la completa de la que depende van en los metadatos del destino.
+- En la lista de copias de HA (Ajustes → Sistema → Copias de seguridad) aparecen con un nombre claro:
+  «MementoMori 2026-12-30 03.30 completa (solo histórico de energía)». No llevan configuración, base de datos,
+  carpetas ni complementos; la limpieza automática de HA no las borra (no van marcadas como suyas) y
+  MementoMori solo borra las suyas.
+- Una diaria se sube con su completa si esa completa todavía no está allí. Mismas reglas de conservación que en
+  local. Si un destino falla, la copia sigue hecha en local y en las carpetas; aviso en HA.
+- Restaurar: si la copia ya no está en esta máquina, se descarga del destino, se comprueba y luego se restaura.
+- Probado en el HA de pruebas (30-12-2026) con la integración oficial SFTP Storage contra un servidor SFTP de pruebas y
+  el histórico real de pruebas (333 series, 1,1 M filas): completa subida en 0,5 s (18,8 MB), diaria sola; copia
+  dañada en el servidor detectada y vuelta a subir; tras borrar las copias de la máquina y del pendrive, la
+  restauración las descarga del servidor, las comprueba y prepara las 333 series. Si se intenta restaurar una copia
+  de MementoMori desde la pantalla de copias de HA, HA la rechaza con un error y no toca nada.
+- Google Drive en la casa del autor: integración oficial con credenciales propias de Google Cloud (proyecto
+  «Home Assistant»); la aplicación de Google sigue en modo «Prueba» (la conexión caduca a los 7 días) hasta
+  poner una página principal y de privacidad para publicarla.
+
+## 9. Pendiente de decidir con el dueño
 - Primer beta tester: Raspberry Pi 4 con un medidor de 3 pinzas (casa real, pocas series), instalado por HACS;
   manda el informe de rendimiento.
-- 0.2: cómo llegar a Google Drive (copias propias de HA con su opción de Google Drive, o subida directa).
