@@ -236,9 +236,9 @@ class CopyWriter:
             raise FileExistsError(f"copy already exists: {self.final}")
         shutil.rmtree(self.tmp, ignore_errors=True)
         self.tmp.mkdir(mode=0o700)
-        self._data = gzip.open(self.tmp / DATA_FILE, "wt", encoding="utf-8", compresslevel=9)
+        self._data = gzip.open(self.tmp / DATA_FILE, "wt", encoding="utf-8", compresslevel=6)
         self._data.write(json.dumps(self.header, ensure_ascii=False) + "\n")
-        self._csv = zipfile.ZipFile(self.tmp / CSV_FILE, "w", zipfile.ZIP_DEFLATED, compresslevel=9)
+        self._csv = zipfile.ZipFile(self.tmp / CSV_FILE, "w", zipfile.ZIP_DEFLATED, compresslevel=6)
 
     def add(self, series: Series) -> None:
         s = clean_series(series)

@@ -180,3 +180,11 @@ async def test_performance_report_is_anonymous(hass, folders):
     for private in ("sensor.", str(usb), "mementomori_20"):
         assert private not in text
     assert hass.states.get("button.mementomori_performance_report_beta") is not None
+
+
+def test_copies_end_at_the_last_finished_hour():
+    from custom_components.mementomori.manager import copy_end
+
+    assert copy_end(datetime(2026, 12, 30, 19, 54, tzinfo=UTC)) == datetime(2026, 12, 30, 19, tzinfo=UTC)
+    assert copy_end(datetime(2026, 12, 30, 20, 5, tzinfo=UTC)) == datetime(2026, 12, 30, 19, tzinfo=UTC)
+    assert copy_end(datetime(2026, 12, 30, 20, 15, tzinfo=UTC)) == datetime(2026, 12, 30, 20, tzinfo=UTC)
