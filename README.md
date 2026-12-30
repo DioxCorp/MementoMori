@@ -49,6 +49,9 @@ for a spreadsheet), `SUMMARY.txt` and `manifest.json` (checksums).
    the download dialog and choose the newest beta (`v0.2.0b…`). To be offered later betas as updates, enable the
    repository's *Pre-release* switch entity (HACS creates it disabled).
 3. Restart Home Assistant, then *Settings → Devices & services → Add integration → MementoMori*.
+   Choose the time of the daily copy, any extra folders and the backup locations to use:
+
+   <img src="docs/images/setup.png" alt="MementoMori setup: daily copy time, extra folders and Home Assistant backup locations such as Google Drive" width="500">
 
 **By hand**: copy `custom_components/mementomori` into `/config/custom_components/` and restart.
 
