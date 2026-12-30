@@ -186,17 +186,17 @@ class MementoMoriManager:
         rows = await get_instance(self.hass).async_add_executor_job(get_metadata, self.hass)
         return {sid: dict(meta) for sid, (_id, meta) in rows.items()}
 
-    async def _read(self, ids: list[str], start: datetime) -> dict[str, list[dict]]:
+    async def _read(self, ids: list[str], start: datetime, end: datetime | None = None) -> dict[str, list[dict]]:
         return await get_instance(self.hass).async_add_executor_job(
-            statistics_during_period, self.hass, start, None, set(ids), "hour", None, TYPES
+            statistics_during_period, self.hass, start, end, set(ids), "hour", None, TYPES
         )
 
-    async def _series(self, metadata: dict[str, dict], start: datetime, timings: dict):
+    async def _series(self, metadata: dict[str, dict], start: datetime, timings: dict, end: datetime):
         ids = sorted(metadata)
         for index in range(0, len(ids), READ_BATCH):
             batch = ids[index : index + READ_BATCH]
             began = time.monotonic()
-            result = await self._read(batch, start)
+            result = await self._read(batch, start, end)
             timings["read"] = timings.get("read", 0.0) + time.monotonic() - began
             for sid in batch:
                 rows = [
@@ -234,6 +234,9 @@ class MementoMoriManager:
             await self.hass.async_add_executor_job(_clean_temporary, self.all_roots)
             copies = await self._usable_copies()
             metadata = await self._metadata()
+            # Every series is cut at the same hour, fixed now: a slow copy must not see an hour
+            # Home Assistant closes while it is reading (that would look like a changed history).
+            end = copy_end(dt_util.utcnow())
             kind = "full" if force_full else next_kind(copies, now_local.date(), self.policy)
             reason = "forced" if force_full else ("scheduled" if kind == "full" else None)
             base = latest_full(copies) if kind == "daily" else None
@@ -245,7 +248,7 @@ class MementoMoriManager:
             if base is not None and header is not None:
                 since = datetime.fromisoformat(header["until"])
                 daily_rows: list[Series] = []
-                async for series in self._series(metadata, since, timings):
+                async for series in self._series(metadata, since, timings, end):
                     daily_rows.append(series)
                 now_anchors = {
                     s.statistic_id: {"at_cutoff": _row_values(s, header["until"])} for s in daily_rows
@@ -273,7 +276,7 @@ class MementoMoriManager:
                 if kind == "daily":
                     source = _aiter_list(daily_rows)
                 else:
-                    source = self._series(metadata, EPOCH, timings)
+                    source = self._series(metadata, EPOCH, timings, end)
                 async for series in source:
                     t0 = time.monotonic()
                     await self.hass.async_add_executor_job(writer.add, series)
@@ -738,6 +741,15 @@ class MementoMoriManager:
 
 
 # --- helpers run in the executor --------------------------------------------------------------
+
+
+def copy_end(now: datetime) -> datetime:
+    """First hour a copy started at ``now`` leaves out.
+
+    Home Assistant writes an hour's statistics a few minutes after the hour ends;
+    with a 15-minute margin the newest hour in a copy is always a finished one.
+    """
+    return (now - timedelta(minutes=15)).replace(minute=0, second=0, microsecond=0)
 
 
 def _ha_version() -> str:

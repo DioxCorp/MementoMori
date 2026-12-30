@@ -180,6 +180,15 @@ podrá ofrecer, como **opción que el usuario activa**:
   «Home Assistant»); la aplicación de Google sigue en modo «Prueba» (la conexión caduca a los 7 días) hasta
   poner una página principal y de privacidad para publicarla.
 
+### Beta 0.2.0b2 (30-12-2026)
+- Primera copia real en la casa del autor con Google Drive: correcta (21 MB en Drive en 7 s), pero tardó 35 min
+  porque HA tenía un hilo atascado gastando un núcleo entero (se arregló reiniciando HA; tras el reinicio, la
+  completa tarda ~66 s, lectura 9 s).
+- Fallo encontrado con esa copia lenta: mientras leía, HA cerró una hora nueva y unas series quedaron con ella y
+  otras sin ella; la copia siguiente lo tomó por un cambio y fue completa. Ahora cada copia fija al empezar su hora
+  de corte (la última hora terminada, con 15 min de margen) y no lee nada posterior.
+- Compresión nivel 6 en vez de 9: 31 % menos de procesador por un 5 % más de tamaño.
+
 ## 9. Pendiente de decidir con el dueño
 - Primer beta tester: Raspberry Pi 4 con un medidor de 3 pinzas (casa real, pocas series), instalado por HACS;
   manda el informe de rendimiento.
