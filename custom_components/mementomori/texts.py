@@ -76,6 +76,18 @@ _NOTIFICATIONS = {
         ("MementoMori: restore failed", "Restoring {copy} failed:\n\n`{error}`"),
         ("MementoMori: la restauración ha fallado", "La restauración de {copy} ha fallado:\n\n`{error}`"),
     ),
+    "repair_done": (
+        ("MementoMori: spikes fixed",
+         "Spikes fixed: **{fixed}**. Problems: {errors}\n\n{details}\n\nCopy taken just before: `{copy}` "
+         "(restore it to undo)."),
+        ("MementoMori: picos corregidos",
+         "Picos corregidos: **{fixed}**. Problemas: {errors}\n\n{details}\n\nCopia hecha justo antes: `{copy}` "
+         "(restáurala para deshacer)."),
+    ),
+    "repair_failed": (
+        ("MementoMori: fixing spikes failed", "Fixing the spikes failed:\n\n`{error}`"),
+        ("MementoMori: la corrección de picos ha fallado", "La corrección de picos ha fallado:\n\n`{error}`"),
+    ),
     "report": (
         ("MementoMori: performance report (beta)",
          "Thank you for helping! This report holds only versions, simplified hardware, sizes and timings: no "
@@ -152,6 +164,33 @@ def analysis_text(analysis: dict, spanish: bool) -> str:
         lines += ["", "Hours Home Assistant recorded itself are never overwritten. A full copy of the current "
                   "history is taken before writing."]
     return "\n".join(lines)
+
+
+def amount(value: float, unit: str | None, spanish: bool) -> str:
+    """A counter amount for people: no decimals for big numbers, Spanish separators in Spanish."""
+    digits = 0 if abs(value) >= 100 else 2
+    shown = f"{value:,.{digits}f}"
+    if spanish:
+        shown = shown.replace(",", "\x00").replace(".", ",").replace("\x00", ".")
+    return f"{shown} {unit or ''}".strip()
+
+
+def spike_heading(index: int, name: str, when: str, recorded: str, spanish: bool) -> str:
+    if spanish:
+        return f"**{index}. {name}** · {when} · grabado: **{recorded}**"
+    return f"**{index}. {name}** · {when} · recorded: **{recorded}**"
+
+
+def spike_choices(precise: str | None, twin_name: str | None, estimated: str, spanish: bool) -> dict[str, str]:
+    """The options for one spike: precise (only when there is a twin), estimated, leave it."""
+    options = {}
+    if precise is not None:
+        options["precise"] = (f"Medida precisa (de {twin_name}): {precise}" if spanish
+                              else f"Precise (from {twin_name}): {precise}")
+    options["estimated"] = (f"Estimada (media de justo antes y justo después): {estimated}" if spanish
+                            else f"Estimated (mean of just before and just after): {estimated}")
+    options["skip"] = "No tocar" if spanish else "Leave it"
+    return options
 
 
 def text(key: str, spanish: bool, **values) -> str:

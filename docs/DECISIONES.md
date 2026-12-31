@@ -130,6 +130,24 @@ podrá ofrecer, como **opción que el usuario activa**:
 - repartir ese pico con la curva del mismo día o de los días vecinos, **sin cambiar el total**;
 - enseñar antes lo que va a cambiar y hacer copia antes de tocar nada.
 
+**Picos fantasma** (31-12-2026, dueño; hecho en 0.4.0b1): un aparato que se reinicia manda un dato erróneo un
+momento (el cargador del coche mandó el total de su contador como energía de la sesión: 267 kWh en una hora el
+25-12-2026). Opción *Configurar → Corregir picos imposibles*:
+- Pico = hora con más de 10 veces la hora alta normal de su serie (la mayor tras quitar el 2 % más alto, mínimo 3
+  horas; hace falta un historial de 48 horas con movimiento). No marca los picos de recuperación tras un corte
+  (son reales y de otro tamaño).
+- No siempre hay contador total: si otra serie midió lo mismo (sus horas coinciden ±2 % en una ventana de ±30 días
+  alrededor del pico, al menos 3 horas y el 90 %, y en ese momento es normal), se ofrece la **medida precisa**; si
+  no, solo la **estimada** (media de justo antes y justo después). El usuario elige por pico: precisa, estimada o
+  no tocar. Se ofrecen hasta 10 por pasada, los más recientes primero.
+- Se corrige solo el tramo de 5 minutos malo mientras HA guarda esos datos (unos 10 días); si no, la hora. Con
+  `async_adjust_statistics` (lo mismo que *Herramientas para desarrolladores → Estadísticas*): las horas
+  siguientes se recolocan. Copia completa antes; se comprueba leyendo la hora después.
+- Es la única función que cambia horas grabadas por HA, y solo con la elección y confirmación explícitas.
+- Ensayo con los datos reales del cargador en el HA de pruebas: propuso precisa 1.384 Wh (estimada 1.326 Wh); tras
+  corregir, la hora quedó en 1.384 Wh, el tramo de 5 minutos en 140 Wh como el contador y las horas siguientes
+  intactas. Con 3 días de ventana no encontraba el contador (el coche carga pocas horas): por eso 30 días.
+
 ## 6. Hoja de ruta (dueño, 14-12-2026)
 - **0.1** (con sus betas): hacer la copia, guardarla y restaurarla. Es el núcleo; nada más.
 - **0.2**: guardar las copias en la nube.
@@ -137,7 +155,7 @@ podrá ofrecer, como **opción que el usuario activa**:
   HACS. Restaurar y descargar se quedan en el menú *Configurar* (sin panel propio en la barra lateral, decisión del
   dueño); para que se encuentre, la página del dispositivo lleva un enlace *Visitar* a la integración, y el README
   lo explica con capturas.
-- **0.4**: mejor panel de configuración. Leer lo que HA ya tiene en la pestaña de Energía (red, fotovoltaica,
+- **0.4**: corregir picos fantasma (0.4.0b1); mejor panel de configuración. Leer lo que HA ya tiene en la pestaña de Energía (red, fotovoltaica,
   batería, generadores…) y proponer esas series; el usuario confirma cuáles añadir. Si la instalación cambia
   (ampliación, sensores con otro nombre), poder **reasignar** desde el panel qué serie antigua corresponde a qué
   entidad nueva, para que el histórico siga en su sitio.

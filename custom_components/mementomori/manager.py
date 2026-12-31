@@ -44,6 +44,7 @@ from .const import (
     FREE_SPACE_MARGIN_MB,
     LOCAL_FOLDER,
     LOCATION_TIMEOUT,
+    MAX_SPIKES,
     READ_BATCH,
     RUNS_KEPT,
     SIGNAL_UPDATED,
@@ -71,6 +72,7 @@ from .core.report import (
     report_text,
 )
 from .core.restore import chunks, plan_series
+from .core.spikes import HOUR, TWIN_WINDOW_HOURS, Proposal, find_spikes, find_twin, propose, reference
 from .download import async_create_download
 from .core.schedule import (
     PREFIX,
@@ -788,6 +790,107 @@ class MementoMoriManager:
                          minutes=round(result.get("duration", 0) / 60, 1))
 
         self.hass.async_create_background_task(job(), "mementomori_restore")
+
+    # --- phantom spikes -----------------------------------------------------------------------
+
+    async def _changes(self, ids: list[str], start: datetime, end: datetime, period: str = "hour"):
+        rows = await get_instance(self.hass).async_add_executor_job(
+            statistics_during_period, self.hass, start, end, set(ids), period, None, {"change"})
+        return {sid: [(dt_util.utc_from_timestamp(r["start"]), r.get("change")) for r in rows.get(sid, [])]
+                for sid in ids}
+
+    async def async_find_spikes(self) -> list[Proposal]:
+        """Impossible hours in the counters, newest first, each with its proposed fix (writes nothing)."""
+        metadata = {sid: m for sid, m in (await self._metadata()).items() if m.get("has_sum")}
+        ids = sorted(metadata)
+        end = dt_util.utcnow()
+        found, refs = [], {}
+        for index in range(0, len(ids), READ_BATCH):  # one batch at a time: memory on a Pi
+            batch = ids[index : index + READ_BATCH]
+            for sid, hours in (await self._changes(batch, EPOCH, end)).items():
+                refs[sid] = reference([c for _, c in hours if c is not None])
+                found += find_spikes(sid, hours)
+        found.sort(key=lambda spike: spike.start, reverse=True)
+        proposals = []
+        for spike in found[:MAX_SPIKES]:
+            unit = metadata[spike.statistic_id].get("unit_of_measurement")
+            peers = [sid for sid, m in metadata.items() if m.get("unit_of_measurement") == unit]
+            window = await self._changes(peers, spike.start - HOUR * TWIN_WINDOW_HOURS,
+                                         spike.start + HOUR * (TWIN_WINDOW_HOURS + 1))
+            hours = {sid: {t: c for t, c in rows if c is not None} for sid, rows in window.items()}
+            own = hours.pop(spike.statistic_id, {})
+            twin = find_twin(spike, own, hours, refs)
+            wanted = [spike.statistic_id] + ([twin] if twin else [])
+            slots = await self._changes(wanted, spike.start, spike.start + HOUR, "5minute")
+            own_slots = [(t, c or 0.0) for t, c in slots.get(spike.statistic_id, [])]
+            twin_slots = {t: c or 0.0 for t, c in slots.get(twin, [])} if twin else None
+            if not own_slots or abs(sum(c for _, c in own_slots) - spike.change) > 1e-6 * max(1.0, abs(spike.change)):
+                own_slots, twin_slots = None, None  # 5-minute data gone or already different: fix the hour
+            proposal = propose(spike, own, twin, hours.get(twin) if twin else None, own_slots, twin_slots)
+            proposal.unit = unit
+            proposals.append(proposal)
+        return proposals
+
+    async def async_fix_spikes(self, fixes: list[tuple[Proposal, str]]) -> dict:
+        """Apply the chosen fixes (``precise`` or ``estimated``). Takes a full copy first."""
+        backup = await self.async_backup(force_full=True)
+        if not backup.get("name"):
+            raise HomeAssistantError(texts.text("no_safety_copy", self.language_es))
+        if self._lock.locked():
+            raise HomeAssistantError(texts.text("busy", self.language_es))
+        async with self._lock:
+            self.running = "repair"
+            async_dispatcher_send(self.hass, SIGNAL_UPDATED)
+            try:
+                instance = get_instance(self.hass)
+                metadata = await self._metadata()
+                errors, fixed = [], []
+                for proposal, choice in fixes:
+                    try:
+                        instance.async_adjust_statistics(
+                            proposal.statistic_id, proposal.adjust_from, proposal.adjustment(choice),
+                            metadata[proposal.statistic_id]["unit_of_measurement"])
+                        fixed.append((proposal, choice))
+                    except Exception as err:  # noqa: BLE001 - reported per spike
+                        errors.append({"statistic_id": proposal.statistic_id, "error": str(err)})
+                await instance.async_block_till_done()
+                for proposal, choice in fixed:
+                    problem = await self._check_fixed(proposal, choice)
+                    if problem:
+                        errors.append({"statistic_id": proposal.statistic_id, "error": problem})
+                result = {"fixed": len(fixed) - len(errors), "errors": errors, "copy": backup["name"]}
+                self.status["last_repair"] = result | {"finished": dt_util.utcnow().isoformat()}
+                return result
+            finally:
+                self.running = None
+                await self._save()
+
+    async def _check_fixed(self, proposal: Proposal, choice: str) -> str | None:
+        """Read the hour back until the recorder has written the fix."""
+        target = proposal.precise if choice == "precise" else proposal.estimated
+        value = None
+        for _attempt in range(RESTORE_CHECK_ATTEMPTS):
+            rows = (await self._changes([proposal.statistic_id], proposal.hour, proposal.hour + HOUR))
+            value = next((c for t, c in rows[proposal.statistic_id] if t == proposal.hour), None)
+            if value is not None and abs(value - target) <= 1e-6 * max(1.0, abs(target)) + 1e-6:
+                return None
+            await asyncio.sleep(1)
+            await get_instance(self.hass).async_block_till_done()
+        return f"{proposal.hour.isoformat()}: {value} instead of {target}"
+
+    def async_fix_spikes_in_background(self, fixes: list[tuple[Proposal, str]]) -> None:
+        async def job() -> None:
+            try:
+                result = await self.async_fix_spikes(fixes)
+            except Exception as err:  # noqa: BLE001 - reported to the user
+                _LOGGER.exception("MementoMori spike fix failed")
+                self._notify("repair_failed", error=str(err) or type(err).__name__)
+                return
+            self._notify("repair_done", fixed=result["fixed"], copy=result["copy"],
+                         errors=len(result["errors"]), details="\n".join(
+                             f"- {e['statistic_id']}: {e['error']}" for e in result["errors"][:10]) or "-")
+
+        self.hass.async_create_background_task(job(), "mementomori_repair")
 
     # --- performance report (beta only) ---------------------------------------------------
 

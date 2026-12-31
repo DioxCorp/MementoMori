@@ -35,7 +35,8 @@
         "menu_options": {
           "settings": "Ajustes (hora y destinos)",
           "download": "Descargar una copia",
-          "restore": "Restaurar el histórico"
+          "restore": "Restaurar el histórico",
+          "spikes": "Corregir picos imposibles"
         }
       },
       "settings": {
@@ -68,10 +69,34 @@
         "data": {
           "confirm": "Sí, quiero escribir este histórico en Home Assistant"
         }
+      },
+      "spikes_choose": {
+        "title": "Corregir picos imposibles",
+        "description": "Estas horas tienen un consumo imposible para su serie (más de 10 veces su hora más alta normal), casi siempre porque un aparato mandó un dato erróneo al reiniciarse.\n\n{spikes}\n\nPara cada una elige cómo corregirla. **Precisa** solo aparece cuando otra serie midió lo mismo (por ejemplo, el contador total del aparato); si no, se ofrece una **estimada** con lo de justo antes y justo después. Todavía no se escribe nada.",
+        "data": {
+          "spike_1": "Pico 1",
+          "spike_2": "Pico 2",
+          "spike_3": "Pico 3",
+          "spike_4": "Pico 4",
+          "spike_5": "Pico 5",
+          "spike_6": "Pico 6",
+          "spike_7": "Pico 7",
+          "spike_8": "Pico 8",
+          "spike_9": "Pico 9",
+          "spike_10": "Pico 10"
+        }
+      },
+      "spikes_confirm": {
+        "title": "¿Corregir estos picos?",
+        "description": "{fixes}\n\nSe cambia solo ese momento y las horas siguientes se recolocan para que el contador siga seguido. Antes se hace una copia completa del histórico (para deshacer, se restaura).",
+        "data": {
+          "confirm": "Sí, corregir estos picos en Home Assistant"
+        }
       }
     },
     "progress": {
-      "analyzing": "Leyendo y analizando la copia. Puede tardar un minuto…"
+      "analyzing": "Leyendo y analizando la copia. Puede tardar un minuto…",
+      "scanning": "Buscando picos en todas las series. Puede tardar un minuto…"
     },
     "abort": {
       "download_ready": "Copia lista: **[descarga {copy}]({link})**\n\nEl enlace sirve durante una hora. Guarda el fichero en otro sitio que no sea esta máquina.",
@@ -79,7 +104,11 @@
       "analyze_failed": "No se ha podido analizar la copia: {error}",
       "restore_cancelled": "No se ha escrito nada.",
       "restore_started": "Restaurando {copy} en segundo plano. Primero se hace una copia completa del histórico actual. Al terminar verás un aviso con el resultado (puede tardar varios minutos).",
-      "busy": "Ya hay una tarea de MementoMori en marcha; inténtalo cuando termine."
+      "busy": "Ya hay una tarea de MementoMori en marcha; inténtalo cuando termine.",
+      "no_spikes": "No hay ningún pico imposible en el histórico.",
+      "scan_failed": "No se han podido buscar los picos: {error}",
+      "repair_cancelled": "No se ha corregido nada.",
+      "repair_started": "Corrigiendo en segundo plano. Primero se hace una copia completa del histórico. Al terminar verás un aviso con el resultado."
     }
   },
   "entity": {
@@ -111,7 +140,8 @@
           "error": "Error",
           "backup": "Copiando",
           "verify": "Comprobando",
-          "restore": "Restaurando"
+          "restore": "Restaurando",
+          "repair": "Corrigiendo picos"
         }
       },
       "last_copy": {
