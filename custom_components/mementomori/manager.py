@@ -786,7 +786,7 @@ class MementoMoriManager:
             self._notify("restore_done", copy=copy, added=counts.get("import_all", 0),
                          completed=counts.get("prepend", 0), present=counts.get("complete", 0),
                          errors=len(errors), details="\n".join(
-                             f"- {e['statistic_id']}: {e['error']}" for e in errors[:10]) or "-",
+                             f"- {e['statistic_id']}: {e['error']}" for e in errors[:10]) or "",
                          minutes=round(result.get("duration", 0) / 60, 1))
 
         self.hass.async_create_background_task(job(), "mementomori_restore")
@@ -888,7 +888,7 @@ class MementoMoriManager:
                 return
             self._notify("repair_done", fixed=result["fixed"], copy=result["copy"],
                          errors=len(result["errors"]), details="\n".join(
-                             f"- {e['statistic_id']}: {e['error']}" for e in result["errors"][:10]) or "-")
+                             f"- {e['statistic_id']}: {e['error']}" for e in result["errors"][:10]) or "")
 
         self.hass.async_create_background_task(job(), "mementomori_repair")
 
