@@ -11,7 +11,7 @@ from homeassistant.util import dt as dt_util
 
 from .entity import MementoMoriEntity
 
-STATUS_OPTIONS = ["never", "ok", "error", "backup", "verify", "restore"]
+STATUS_OPTIONS = ["never", "ok", "error", "backup", "verify", "restore", "repair"]
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:

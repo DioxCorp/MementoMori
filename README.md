@@ -104,6 +104,7 @@ Everything that is not automatic lives in one menu: **Settings → Devices & ser
   A daily copy is downloaded together with its full copy.
 - **Restore the history**: choose a copy from the list, or **upload a file you already have** (the `.zip`
   downloaded from MementoMori or the `.tar` from a backup location).
+- **Fix impossible spikes** (beta): see below.
 
 ### Restoring after a reinstall
 
@@ -117,6 +118,22 @@ Everything that is not automatic lives in one menu: **Settings → Devices & ser
 
 A daily copy restores its full copy plus that day. The action **MementoMori: Restore history** does the same
 from scripts.
+
+### Fixing impossible spikes (beta)
+
+A device that restarts sometimes reports a wrong value for a moment: an EV charger sending its lifetime meter
+reading as the session energy books hundreds of kWh in one hour. *Configure → Fix impossible spikes* looks for
+hours that are more than 10 times the normal busiest hour of their series and lists them. For each one you choose:
+
+- **Precise**: offered only when another series measured the same thing (its hourly amounts match around the
+  spike, for example the device's total meter) and is normal at that moment. Its value is used.
+- **Estimated**: the mean of just before and just after.
+- **Leave it**.
+
+Nothing is written until you confirm. A full copy is taken first (restore it to undo). Only the bad moment
+changes (the bad 5 minutes while Home Assistant still keeps 5-minute data, about 10 days; the whole hour
+otherwise) and the following hours are shifted so the counter stays continuous, through Home Assistant's own
+statistics adjustment.
 
 ## Performance report (beta versions only)
 

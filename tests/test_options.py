@@ -47,7 +47,7 @@ async def test_menu_settings_still_work(hass, folders):
     entry = await setup(hass, usb)
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.MENU
-    assert result["menu_options"] == ["settings", "download", "restore"]
+    assert result["menu_options"] == ["settings", "download", "restore", "spikes"]
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "settings"})
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"time": "05:00:00", "destinations": []})

@@ -13,6 +13,7 @@ DEFAULT_TIME = "03:30:00"
 LOCAL_FOLDER = "mementomori"  # under /config: also inside Home Assistant's own backups
 
 READ_BATCH = 20  # series per recorder query
+MAX_SPIKES = 10  # spikes offered per pass of *Fix spikes*
 VERIFY_EVERY_DAYS = 7
 RUNS_KEPT = 30
 FREE_SPACE_MARGIN_MB = 50

@@ -1,4 +1,4 @@
-"""Config flow (time, folders, backup locations) and the options menu (settings, download, restore)."""
+"""Config flow (time, folders, backup locations) and the options menu (settings, download, restore, spikes)."""
 
 from __future__ import annotations
 
@@ -7,12 +7,14 @@ import os
 import shutil
 from functools import partial
 from pathlib import Path
+from datetime import timedelta
 from typing import Any
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
+from homeassistant.util import dt as dt_util
 
 from . import locations, texts
 from .const import CONF_DESTINATIONS, CONF_LOCATIONS, CONF_TIME, DEFAULT_TIME, DOMAIN, LOCAL_FOLDER, NAME
@@ -94,6 +96,8 @@ class MementoMoriOptionsFlow(OptionsFlow):
         self._analysis: dict | None = None
         self._task: asyncio.Task | None = None
         self._error: str | None = None
+        self._spikes: list = []
+        self._fixes: list = []
 
     @property
     def _manager(self):
@@ -104,7 +108,7 @@ class MementoMoriOptionsFlow(OptionsFlow):
         return (self.hass.config.language or "en").lower().startswith("es")
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(step_id="init", menu_options=["settings", "download", "restore"])
+        return self.async_show_menu(step_id="init", menu_options=["settings", "download", "restore", "spikes"])
 
     async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
@@ -219,4 +223,78 @@ class MementoMoriOptionsFlow(OptionsFlow):
             step_id="confirm",
             data_schema=vol.Schema({vol.Required("confirm", default=False): selector.BooleanSelector()}),
             description_placeholders={"analysis": texts.analysis_text(self._analysis, self._es)},
+        )
+
+    # --- phantom spikes ---------------------------------------------------------------
+
+    async def async_step_spikes(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Look for impossible hours in the counters (reads only)."""
+        if self._task is None:
+            if self._manager.running:
+                return self.async_abort(reason="busy")
+            self._task = self.hass.async_create_task(self._manager.async_find_spikes())
+        if not self._task.done():
+            return self.async_show_progress(step_id="spikes", progress_action="scanning", progress_task=self._task)
+        task, self._task = self._task, None
+        try:
+            self._spikes = task.result()
+        except Exception as err:  # noqa: BLE001 - shown to the user
+            self._error = str(err) or type(err).__name__
+            return self.async_show_progress_done(next_step_id="spikes_failed")
+        return self.async_show_progress_done(next_step_id="spikes_choose" if self._spikes else "no_spikes")
+
+    async def async_step_spikes_failed(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_abort(reason="scan_failed", description_placeholders={"error": self._error or ""})
+
+    async def async_step_no_spikes(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_abort(reason="no_spikes")
+
+    def _name(self, statistic_id: str | None) -> str:
+        state = self.hass.states.get(statistic_id) if statistic_id else None
+        return (state and state.attributes.get("friendly_name")) or statistic_id or ""
+
+    def _spike_texts(self, index: int, proposal) -> tuple[str, dict[str, str]]:
+        """Heading and choice labels of one spike."""
+        start = dt_util.as_local(proposal.hour)
+        when = f"{start:%d-%m-%Y %H:%M}–{start + timedelta(hours=1):%H:%M}"
+        fmt = partial(texts.amount, unit=proposal.unit, spanish=self._es)
+        heading = texts.spike_heading(index, self._name(proposal.statistic_id), when, fmt(proposal.recorded), self._es)
+        choices = texts.spike_choices(None if proposal.precise is None else fmt(proposal.precise),
+                                      self._name(proposal.twin), fmt(proposal.estimated), self._es)
+        return heading, choices
+
+    async def async_step_spikes_choose(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None and any(k.startswith("spike_") for k in user_input):
+            self._fixes = [(p, user_input.get(f"spike_{i}", "skip")) for i, p in enumerate(self._spikes, 1)]
+            self._fixes = [(p, choice) for p, choice in self._fixes if choice in ("precise", "estimated")]
+            if not self._fixes:
+                return self.async_abort(reason="repair_cancelled")
+            return await self.async_step_spikes_confirm()
+        fields: dict[Any, Any] = {}
+        headings = []
+        for index, proposal in enumerate(self._spikes, 1):
+            heading, choices = self._spike_texts(index, proposal)
+            headings.append(heading)
+            options = [selector.SelectOptionDict(value=k, label=v) for k, v in choices.items()]
+            fields[vol.Required(f"spike_{index}", default=options[0]["value"])] = selector.SelectSelector(
+                selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.LIST))
+        return self.async_show_form(step_id="spikes_choose", data_schema=vol.Schema(fields),
+                                    description_placeholders={"spikes": "\n\n".join(headings)})
+
+    async def async_step_spikes_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None and "confirm" in user_input:
+            if not user_input.get("confirm"):
+                return self.async_abort(reason="repair_cancelled")
+            if self._manager.running:
+                return self.async_abort(reason="busy")
+            self._manager.async_fix_spikes_in_background(self._fixes)
+            return self.async_abort(reason="repair_started")
+        lines = []
+        for index, (proposal, choice) in enumerate(self._fixes, 1):
+            heading, choices = self._spike_texts(index, proposal)
+            lines.append(f"- {heading} → {choices[choice]}")
+        return self.async_show_form(
+            step_id="spikes_confirm",
+            data_schema=vol.Schema({vol.Required("confirm", default=False): selector.BooleanSelector()}),
+            description_placeholders={"fixes": "\n".join(lines)},
         )
